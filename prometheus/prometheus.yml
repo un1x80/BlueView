@@ -1,0 +1,14 @@
+global:
+  scrape_interval: 30s
+  scrape_timeout: 25s
+
+scrape_configs:
+  # firewallo (e altri Linux): prometheus-node-exporter sulla porta 9100; target scritti dalla dashboard
+  - job_name: node
+    file_sd_configs:
+      - files: [/etc/prometheus/sd/node.json]
+        refresh_interval: 30s
+
+# job dei driver aggiuntivi che ne hanno bisogno (es. SNMP): drivers.d/<driver>/prometheus.yml, assente se non installato
+scrape_config_files:
+  - /tmp/drivers.d/*.yml          # copiati all'avvio da drivers.d/<driver>/prometheus.yml (vedi docker-compose.yml)

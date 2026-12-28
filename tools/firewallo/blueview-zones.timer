@@ -1,0 +1,10 @@
+[Unit]
+Description=BlueView: aggiorna le zone ogni minuto
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=60s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,25 @@
+# credenziali
+.env
+# appunti per Claude Code: restano solo in locale
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+# Python
+__pycache__/
+*.pyc
+# database GeoIP: si scarica (vedi docs/INSTALL-blueview.md, punto 3)
+geoip/*.mmdb
+geoip/*.mmdb.gz
+# elenco reale dei firewall (IP, seriali, posizioni): resta solo in locale, vedi firewalls.example.json
+firewalls.json
+# password iniziale dell'account locale
+.admin-password
+# override locale di docker compose (servizi dei driver non distribuiti, nomi dei volumi di questa installazione)
+docker-compose.override.yml
+geoip/.version
+geoip/.*.tmp
+# driver aggiuntivi: ognuno ha la sua licenza e la sua distribuzione (in git solo il README)
+drivers.d/*
+!drivers.d/README.md
+# pacchetti dei driver creati con tools/blueview drivers pack
+blueview-driver-*.tar.gz

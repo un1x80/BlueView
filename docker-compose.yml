@@ -1,0 +1,93 @@
+name: blueview
+
+# Driver aggiuntivi: una cartella ciascuno in drivers.d/<driver>/ (vedi drivers.d/README.md). I loro servizi in più
+# (compose.yml del driver) li aggiunge a COMPOSE_FILE in .env il comando: tools/blueview drivers sync
+services:
+  prometheus:
+    image: prom/prometheus:latest
+    restart: unless-stopped
+    # Prometheus accetta il glob solo nel nome del file: i prometheus.yml dei driver si copiano in /tmp/drivers.d/<driver>.yml
+    entrypoint: ["/bin/sh", "-c", "mkdir -p /tmp/drivers.d; for f in /etc/prometheus/drivers.d/*/prometheus.yml; do [ -f \"$$f\" ] && cp \"$$f\" /tmp/drivers.d/$$(basename $$(dirname \"$$f\")).yml; done; exec /bin/prometheus --config.file=/etc/prometheus/prometheus.yml --storage.tsdb.retention.time=90d"]
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./drivers.d:/etc/prometheus/drivers.d:ro      # job dei driver aggiuntivi (drivers.d/<driver>/prometheus.yml)
+      - prometheus-data:/prometheus
+      - prom-sd:/etc/prometheus/sd:ro
+
+  # SNMP dei firewall che lo usano: un solo servizio per tutti i driver. Carica il snmp.yml di ogni driver
+  # aggiuntivo (moduli e autenticazioni); le credenziali le aggiunge il compose.yml del driver (environment).
+  # Senza driver SNMP resta acceso con la sola configurazione di serie (if_mib, system).
+  snmp-exporter:
+    image: prom/snmp-exporter:latest
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/snmp_exporter/snmp.yml
+      - --config.file=/etc/snmp_exporter/drivers.d/*/snmp.yml
+      - --config.expand-environment-variables
+    volumes:
+      - ./drivers.d:/etc/snmp_exporter/drivers.d:ro
+
+  loki:
+    image: grafana/loki:latest
+    restart: unless-stopped
+    command: -config.file=/etc/loki/loki.yml
+    volumes:
+      - ./loki/loki.yml:/etc/loki/loki.yml:ro
+      - loki-data:/loki
+
+  vector:
+    image: timberio/vector:latest-alpine
+    restart: unless-stopped
+    volumes:
+      - ./vector:/etc/vector:ro          # vector.yaml comune + driver-<vendor>.yaml dei driver di serie
+      - ./drivers.d:/drivers:ro          # driver aggiuntivi: drivers.d/<driver>/vector.yaml
+      - ./geoip:/geoip                  # IP -> paese (DB-IP Lite) per i vendor che non lo mettono nei log; aggiornato da flowviz ogni mese
+      - zones:/zones                    # mappa reti -> zona dei firewallo, scritta da flowviz (ricaricata da sola)
+    # /geoip: il gruppo nogroup (65534) può scriverci, così flowviz (utente nobody) aggiorna il database dei paesi
+    entrypoint: ["/bin/sh", "-c", "chgrp 65534 /geoip && chmod g+rwx /geoip; chmod 777 /zones; [ -s /zones/zones.csv ] || echo fwkey,cidr,zone,device > /zones/zones.csv; chmod 666 /zones/zones.csv; set --; for f in /drivers/*/vector.yaml; do [ -f \"$$f\" ] && set -- \"$$@\" --config \"$$f\"; done; exec vector --config-dir /etc/vector \"$$@\" --watch-config"]
+    ports:
+      - "514:514/udp"
+      - "514:514/tcp"
+      - "5140:5140/tcp"         # connessioni conntrack (ulogd2 JSON) dai firewallo
+    depends_on: [loki]
+
+  flowviz:
+    # immagine già pronta, compilata da GitHub per ogni versione: aggiornare = tools/blueview update
+    # (BLUEVIEW_VERSION in .env fissa la versione; in sviluppo docker-compose.dev.yml la costruisce da ./flowviz)
+    image: ghcr.io/un1x80/blueview-flowviz:${BLUEVIEW_VERSION:-latest}
+    restart: unless-stopped
+    env_file: .env          # credenziali API dei firewall (nomi indicati in firewalls.json)
+    environment:
+      TZ: ${BLUEVIEW_TZ:-Europe/Rome}     # fuso orario della dashboard (BLUEVIEW_TZ in .env)
+      WINDOW_SECONDS: "60"
+    ports:
+      - "127.0.0.1:8080:8080"   # solo dal server stesso (debug); da fuori si entra via HTTPS (caddy)
+    volumes:
+      - flowviz-data:/data
+      - ./firewalls.json:/config/firewalls.json     # scrivibile: la pagina Gestione aggiunge i firewall (gruppo 65534 = nobody, vedi la guida)
+      - prom-sd:/prom-sd
+      - zones:/zones
+      - ./geoip:/geoip                  # database dei paesi: lo aggiorna ogni mese (Vector lo rilegge da solo)
+      - ./drivers.d:/app/drivers.d:ro   # driver aggiuntivi (caricati all'avvio di flowviz)
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      BLUEVIEW_HOST: ${BLUEVIEW_HOST:-localhost}
+      BLUEVIEW_TLS: ${BLUEVIEW_TLS:-internal}
+    ports:
+      - "443:443"
+      - "80:80"                 # rinvio a https e, con Let's Encrypt, verifica del certificato
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data        # certificati (e CA interna)
+    depends_on: [flowviz]
+
+volumes:
+  zones:
+  prometheus-data:
+  loki-data:
+  flowviz-data:
+  prom-sd:
+  caddy-data:

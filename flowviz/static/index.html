@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="{{LANG}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BlueView</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg stroke='%23338ced' stroke-width='1.6' stroke-opacity='.8'%3E%3Cpath d='M16 16 6.5 7.5M16 16l9.5-8.5M16 16l-9.5 8.5M16 16l9.5 8.5M6.5 7.5h19M6.5 24.5h19'/%3E%3C/g%3E%3Cg fill='%23191919' stroke='%237cc0ff' stroke-width='1.8'%3E%3Ccircle cx='6.5' cy='7.5' r='2.6'/%3E%3Ccircle cx='25.5' cy='7.5' r='2.6'/%3E%3Ccircle cx='6.5' cy='24.5' r='2.6'/%3E%3Ccircle cx='25.5' cy='24.5' r='2.6'/%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='4.6' fill='%234ea3f5'/%3E%3Ccircle cx='16' cy='16' r='1.7' fill='%230b0b0b'/%3E%3C/svg%3E">
+<!--I18N-->
+<link rel="stylesheet" href="/static/app.css?v={{V}}">
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1 class="brand"><span id="feedDot" class="dot"></span><svg class="bv-logo" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><g stroke="#338ced" stroke-width="1.6" stroke-opacity=".8"><path d="M16 16 6.5 7.5M16 16l9.5-8.5M16 16l-9.5 8.5M16 16l9.5 8.5M6.5 7.5h19M6.5 24.5h19"/></g><g fill="#191919" stroke="#7cc0ff" stroke-width="1.8"><circle cx="6.5" cy="7.5" r="2.6"/><circle cx="25.5" cy="7.5" r="2.6"/><circle cx="6.5" cy="24.5" r="2.6"/><circle cx="25.5" cy="24.5" r="2.6"/></g><circle cx="16" cy="16" r="4.6" fill="#4ea3f5"/><circle cx="16" cy="16" r="1.7" fill="#0b0b0b"/></svg><span class="bv-name">BlueView</span></h1>
+    <div class="fwpick"><button id="fwBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Scegli cliente, sede o firewall">…</button><div id="fwMenu" hidden></div></div>
+    <span id="demoTag" class="demo-tag" hidden>DATI SIMULATI</span>
+    <button id="tvBtn" type="button" title="Modalità TV: schermo intero, le pagine e i clienti ruotano da soli">⛶ TV</button>
+    <span id="clock" title="Ora dell'installazione"></span>
+    <span id="who" hidden></span>
+    <div class="kpis" id="kpis">
+      <div class="kpi"><span class="v" id="kWanDown">–</span><span class="l">WAN ↓</span></div>
+      <div class="kpi"><span class="v" id="kWanUp">–</span><span class="l">WAN ↑</span></div>
+      <div class="kpi"><span class="v" id="kCpu">–</span><span class="l">CPU</span></div>
+      <div class="kpi"><span class="v" id="kMem">–</span><span class="l">RAM</span></div>
+      <div class="kpi"><span class="v" id="kDisk">–</span><span class="l">Disco</span></div>
+      <div class="kpi"><span class="v" id="kUptime">–</span><span class="l">Uptime</span></div>
+      <div class="kpi"><span class="v" id="kHosts">–</span><span class="l">Host · 60s</span></div>
+      <div class="kpi"><span class="v" id="kConns">–</span><span class="l">Conn. · 60s</span></div>
+      <div class="kpi"><span class="v" id="kDenied">–</span><span class="l">Bloccate · 60s</span></div>
+      <a class="kpi" href="#" data-go="alerts" style="text-decoration:none;color:inherit"><span class="v" id="kAlerts">–</span><span class="l">Allarmi</span></a>
+    </div>
+  </div>
+  <div id="rpBar" hidden role="group" aria-label="Replay">
+    <span class="rpoff"><span class="live">● In diretta</span><button id="rpStart" type="button" title="Rivedi il traffico e gli attacchi di un momento passato (fino a 30 giorni)">⏪ Rivedi il passato</button></span>
+    <span class="rpon"><span id="rpBadge">REPLAY</span><span id="rpClock">–</span>
+      <button id="rpPlay" type="button" title="Pausa / riprendi">⏸</button>
+      <span class="seg" id="rpSpeed"><button data-s="1">×1</button><button data-s="10" class="on">×10</button><button data-s="60">×60</button></span>
+      <input id="rpSlider" type="range" min="0" max="86399" step="60" aria-label="Ora del giorno">
+      <input id="rpWhen" type="datetime-local" aria-label="Giorno e ora">
+      <span id="rpEnd"></span>
+      <button id="rpStop" type="button">● Torna in diretta</button></span>
+  </div>
+  <div id="tvBar" aria-live="polite"><span id="tvTitle"></span><span id="tvPage"></span><span id="tvStep"></span>
+    <span id="tvClock"></span><button id="tvExit" type="button" title="Esci dalla modalità TV (Esc)">✕ esci</button><div id="tvProg"></div></div>
+  <nav id="nav" aria-label="Sezioni">
+    <a data-p="overview" href="#">Panoramica</a>
+    <a data-p="map" data-scope="tenant" href="#">Mappa sedi e VPN</a>
+    <a data-p="globe" href="#">Globo</a>
+    <a data-p="live" href="#">Live</a>
+    <a data-p="services" data-scope="fw" href="#" title="Chi parla con chi: servizi raggruppati, traffico permesso e bloccato">Servizi</a>
+    <a data-p="zones" href="#" title="Zone di firewallo: LAN, DMZ, VPN, WAN e traffico tra zone">Zone</a>
+    <a data-p="alerts" href="#">Allarmi <span class="cnt" id="navAl"></span></a>
+    <a data-p="devices" href="#">Dispositivi <span class="cnt" id="navDev" title="Dispositivi da riconoscere"></span></a>
+    <a data-p="traffic" data-scope="fw" href="#">Traffico</a>
+    <a data-p="attacks" data-scope="fw" href="#">Attacchi</a>
+    <a data-p="status" data-scope="fw" href="#">Stato</a>
+    <a data-p="config" data-scope="fw" href="#">Configurazione <span class="cnt" id="navCfg"></span></a>
+    <a data-p="manage" class="admin-only" href="#" title="Aggiungere firewall, clienti e sedi">Gestione</a>
+    <div class="navr">
+    <div class="pf" id="pfSel" hidden role="group" aria-label="Filtro porta e protocollo">
+      <input id="pfPort" type="search" placeholder="porta: 443, 8000-8100, ssh" spellcheck="false" autocomplete="off"
+        title="Porta di destinazione: numeri, intervalli (8000-8100) o nomi (ssh, rdp, dns, https…), separati da virgola">
+      <div class="seg" id="pfProto"><button data-v="" class="on">Tutti</button><button data-v="TCP">TCP</button><button data-v="UDP">UDP</button><button data-v="ICMP">ICMP</button></div>
+      <div class="pfw"><button id="pfFwBtn" type="button" aria-haspopup="true" aria-expanded="false" title="Su quali firewall vale il filtro">tutti i firewall ▾</button><div id="pfFwMenu" hidden></div></div>
+      <select id="liveZone" class="zsel" hidden title="Solo il traffico di una catena di firewallo (lan2wan…), di una zona o di un'interfaccia"><option value="">Tutte le zone</option></select>
+      <button class="x" id="pfClear" title="Togli il filtro">✕</button>
+    </div>
+    <div class="seg" id="rangeSel" role="group" aria-label="Periodo">
+      <button data-r="1h">1 ora</button><button data-r="6h">6 ore</button><button data-r="24h" class="on">24 ore</button><button data-r="7d">7 giorni</button>
+    </div>
+    </div>
+  </nav>
+</header>
+<main id="pages">
+<section class="page" data-page="overview">
+<div class="bar"><h2>Panoramica firewall</h2><span class="sub" id="ovNote"></span></div>
+<div id="fleet"></div>
+<section class="grid">
+  <div class="card c12" id="unkCard" hidden></div>
+  <div class="card c12"><h3>Manutenzione automatica</h3>
+    <div class="kv2" id="maint"><div>Stato</div><div class="sub">lettura…</div></div>
+    <div class="admin-only" style="margin-top:8px"><button class="mini" id="bkDl" type="button">⤓ Scarica backup</button>
+      <span class="sub">dispositivi, nomi, allarmi e firewalls.json · non contiene .env (credenziali): copialo a parte</span></div></div>
+  <div class="card c12"><h3>Aggiungere un firewall</h3>
+    <div class="sub" style="font-size:12px;line-height:1.6" data-i18n>
+      1. Prepara il firewall perché mandi i log a BlueView (porta <code>514</code>) e renda leggibili le metriche: per firewallo vedi <code>docs/INSTALL-firewallo.md</code>; gli altri driver hanno le loro istruzioni.<br>
+      2. Aggiungi il firewall in <code>firewalls.json</code> (id, nome, tipo, tenant, IP, interfacce WAN); se il driver usa credenziali, mettile in <code>.env</code> e indica in <code>firewalls.json</code> i nomi delle variabili.<br>
+      3. Riavvia la dashboard: <code>sudo docker compose up -d --force-recreate flowviz</code>. Metriche, log, dispositivi e allarmi vengono separati per firewall in automatico.</div></div>
+</section>
+</section>
+<section class="page" data-page="map">
+<div class="bar"><h2>Mappa sedi e VPN</h2>
+  <div class="legend" style="margin-left:0">
+    <span><i class="sw" style="background:var(--down)"></i>Download</span><span><i class="sw" style="background:var(--up)"></i>Upload</span>
+    <span><i class="sw" style="background:#9887ef"></i>Traffico tra sedi (VPN)</span><span><b style="color:var(--critical)">●</b>Bloccato da internet</span>
+    <span class="sub" id="mapNote2"></span></div>
+  <span class="sub" style="margin-left:auto">clic su un firewall per aprirlo</span></div>
+<div id="mapWrap"><div id="mapStage"><canvas id="mapCv"></canvas></div>
+  <aside id="mapSide"><h2>Collegamenti VPN</h2><div id="mapLinks"></div><h2>Firewall</h2><div id="mapFws"></div><h2>Reti</h2><div id="mapNets"></div></aside></div>
+</section>
+<section class="page" data-page="services">
+<div class="bar"><h2>Mappa dei servizi</h2>
+  <div class="legend" style="margin-left:0">
+    <span><i class="sw" style="background:var(--down)"></i>Connessioni permesse</span><span><i class="sw" style="background:var(--critical)"></i>Bloccate</span>
+    <span class="sub">spessore = numero di connessioni</span></div>
+  <span class="sub" id="svcNote" style="margin-left:auto"></span></div>
+<div id="svcWrap"><div class="card" id="svcStage"><svg id="svcSvg"></svg></div>
+  <aside class="card" id="svcSide"></aside></div>
+</section>
+<section class="page" data-page="live">
+<div class="bar"><h2>Traffico in tempo reale</h2>
+  <div class="legend" style="margin-left:0">
+    <span><i class="sw" style="background:var(--down)"></i>Download</span>
+    <span><i class="sw" style="background:var(--up)"></i>Upload</span>
+    <span><b style="color:var(--critical)">✕</b>Bloccato</span>
+    <span id="winLbl" class="sub"></span>
+  </div>
+  <span class="seg" id="mergeSel" hidden style="margin-left:auto"><button data-m="0" class="on">Firewall separati</button><button data-m="1">Uniti per sede</button></span>
+  <span class="sub" id="liveHint" style="margin-left:auto">clic su un host per isolarne il traffico</span>
+</div>
+<div id="live">
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="demoBanner">DATI SIMULATI – non è traffico reale <button id="demoOff">Esci</button></div>
+    <div id="overlay"><div class="box">
+      <h3>In attesa dei log del firewall…</h3>
+      <p id="ovMsg">Connessione al server in corso.</p>
+      <p data-i18n>Il firewall deve mandare i suoi log a questo server sulla porta <code>514</code> (per firewallo anche gli eventi
+        conntrack sulla <code>5140</code>), e le regole devono avere il log attivo. Vedi la guida del driver
+        (per firewallo <code>docs/INSTALL-firewallo.md</code>).</p>
+      <button id="demoOn">Mostra una demo con dati simulati</button>
+    </div></div>
+  </div>
+  <aside>
+    <h2>Chi consuma la banda adesso</h2>
+    <div class="hogs" id="hogsLive"></div>
+    <h2>Host interni · ultimi <span id="winLbl2">60</span>s</h2>
+    <div class="scroll" style="flex:1">
+      <table>
+        <thead><tr><th>Host</th><th>↓</th><th>↑</th><th>Conn.</th><th>✕</th></tr></thead>
+        <tbody id="tbl"></tbody>
+      </table>
+    </div>
+    <div id="detail"></div>
+  </aside>
+</div>
+</section>
+<section class="page" data-page="zones">
+<div class="bar"><h2>Zone</h2><span class="sub" id="znNote"></span></div>
+<div id="znBody"></div>
+</section>
+<section class="page" data-page="globe">
+<div class="bar"><h2>Attacchi da internet</h2><span class="sub">archi = blocchi del periodo scelto (più spessi = più tentativi); i lampi sono quelli in diretta · passa sopra un paese per i dettagli, clic per fermarli · trascina per girare</span></div>
+<div id="globeWrap">
+  <div id="globeStage"><canvas id="gcv" aria-label="Globo con gli attacchi bloccati in tempo reale"></canvas><div id="gTip" hidden></div><div id="gNote"></div>
+    <div id="gZoom" role="group" aria-label="Zoom del globo"><button type="button" data-z="in" title="Avvicina (rotella del mouse, doppio clic)">+</button><button type="button" data-z="out" title="Allontana">−</button><button type="button" data-z="reset" title="Torna al globo intero">⟲</button><span class="lvl" id="gZl"></span></div></div>
+  <aside id="globeSide">
+    <h2 id="gBigH">Bloccati da internet</h2><div id="gBig">0</div><div class="sub" id="gNow" style="margin-top:6px"></div>
+    <h2 id="gTopH">Paesi da cui arrivano</h2><div class="blist" id="gTop"></div>
+    <h2 id="gIpsH">IP più insistenti</h2><div class="blist" id="gIps"></div>
+    <h2>Ultimi tentativi · in diretta</h2><div class="gfeed" id="gFeed"></div>
+  </aside>
+</div>
+</section>
+<section class="page" data-page="alerts">
+<div class="bar" id="alertsSec"><h2>Allarmi di sicurezza</h2>
+  <div class="seg" id="alFilter" role="group" aria-label="Filtro allarmi"><button data-f="open" class="on">Da vedere</button><button data-f="all">Tutti</button></div>
+  <span class="sub" id="alNote"></span>
+  <button class="mini" id="alAckAll" style="margin-left:auto">✓ Segna tutti come visti</button></div>
+<section class="grid">
+  <div class="card c12"><div class="scroll" style="max-height:380px">
+    <table class="tbl"><thead><tr><th>Gravità</th><th>Ultima volta</th><th class="fwcol">Firewall</th><th>Dispositivo</th><th>Cosa</th><th>Remoto</th><th>Dettaglio</th><th></th></tr></thead>
+      <tbody id="alTbl"></tbody></table></div>
+    <div class="sub" id="alLists" style="margin-top:8px"></div></div>
+</section>
+</section>
+<section class="page" data-page="devices">
+<section class="grid" id="huntWrap" hidden><div class="card c12"><h3>Da riconoscere <span class="sub" id="huntNote"></span></h3><div class="hunt-list" id="huntList"></div></div></section>
+<dialog id="huntDlg" aria-labelledby="hdTitle">
+  <h3 id="hdTitle">Chi è questo?</h3><div class="sub" id="hdSub"></div>
+  <div class="kv2" id="hdInfo" style="font-size:13px;margin:12px 0"></div>
+  <div class="sub" style="margin-bottom:4px">Cosa ha contattato finora</div><div class="chips" id="hdDests"></div>
+  <label class="sub" for="hdName" style="display:block;margin-top:14px">Nome (facoltativo)</label>
+  <input id="hdName" type="text" maxlength="64" autocomplete="off" placeholder="es. telefono di Marco">
+  <div class="acts"><button class="prim" id="hdKnown">✓ È mio, lo conosco</button><button class="bad" id="hdSuspect">⚠ Sospetto</button>
+    <button id="hdLater" style="margin-left:auto">Dopo</button></div>
+</dialog>
+<div class="bar"><h2>Mappa della rete</h2><span class="sub" id="mapNote"></span>
+  <label class="sub" style="margin-left:auto;display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="mapOffline"> mostra anche i non attivi</label></div>
+<section class="grid" id="netMap"></section>
+<div class="bar"><h2>Dispositivi</h2>
+  <input id="devSearch" type="search" placeholder="Cerca nome, IP, MAC, produttore…" aria-label="Cerca dispositivo">
+  <span class="sub" id="devNote"></span>
+  <button class="mini" id="leaseBtn" style="margin-left:auto">Importa lease DHCP…</button></div>
+<dialog id="leaseDlg" style="background:#191919;color:var(--ink);border:1px solid var(--axis);border-radius:10px;width:min(640px,92vw)">
+  <h3 style="margin:0 0 6px;font-size:15px">Importa i lease DHCP dal firewall</h3>
+  <p class="sub" style="margin:0 0 10px">Sul firewall apri la pagina dei lease DHCP, seleziona la tabella, copiala e incollala qui sotto.
+    Servono IP, MAC e nome host: i nomi vengono associati ai dispositivi tramite il MAC.</p>
+  <textarea id="leaseTxt" rows="12" style="width:100%;background:#0b0b0b;color:var(--ink);border:1px solid var(--axis);border-radius:6px;font:12px ui-monospace,monospace;padding:8px"></textarea>
+  <div style="display:flex;gap:10px;align-items:center;margin-top:10px">
+    <button id="leaseGo" style="margin:0">Importa</button><button id="leaseClose" style="margin:0">Chiudi</button>
+    <span id="leaseRes" class="sub"></span></div>
+</dialog>
+<section class="grid">
+  <div class="card c12"><div class="scroll" style="max-height:420px">
+    <table class="tbl" id="devTable"><thead><tr><th>Dispositivo</th><th class="fwcol">Firewall</th><th>Produttore</th><th>MAC</th><th>IP</th><th>Ultima attività</th>
+      <th class="r">↓</th><th class="r">↑</th><th class="r">Conn.</th><th class="r">✕</th></tr></thead><tbody id="devTbl"></tbody></table></div></div>
+  <div class="card c12" id="devCard" hidden>
+    <h3><span><span id="dvName"></span> <button id="dvRename" class="mini" title="Rinomina">✎ rinomina</button></span>
+      <button id="dvClose" class="mini" aria-label="Chiudi">✕ chiudi</button></h3>
+    <div class="grid" style="padding:0">
+      <div class="c4"><div class="kv2" id="dvInfo"></div>
+        <div class="sub" style="margin:12px 0 4px">Indirizzi IP usati</div>
+        <table class="tbl"><thead><tr><th>IP</th><th>Dal</th><th>Fino al</th></tr></thead><tbody id="dvIps"></tbody></table></div>
+      <div class="c8"><div class="leg"><span><i style="background:var(--down)"></i>Download</span><span><i style="background:var(--up)"></i>Upload</span></div>
+        <div class="chart" id="chDev"></div></div>
+      <div class="c6"><div class="sub" style="margin-bottom:6px">Applicazioni</div><div class="blist" id="dvApps"></div></div>
+      <div class="c6"><div class="sub" style="margin-bottom:6px">Destinazioni</div><div class="blist" id="dvDests"></div></div>
+    </div>
+  </div>
+</section>
+</section>
+<section class="page" data-page="traffic">
+<div class="bar"><h2>Traffico e sicurezza</h2><span class="sub" id="secNote"></span></div>
+<section class="grid">
+  <div class="card c8"><h3>Connessioni bloccate nel tempo <span class="sub" id="denTot"></span></h3>
+    <div class="leg" id="denLeg"></div><div class="chart" id="chDen"></div></div>
+  <div class="card c4"><h3>Sorgenti più bloccate <span class="sub">n. eventi</span></h3><div class="blist" id="bDenSrc"></div></div>
+  <div class="card c4"><h3>Host per traffico <span class="sub">download</span></h3><div class="blist" id="bHosts"></div></div>
+  <div class="card c4"><h3>Applicazioni <span class="sub">download</span></h3><div class="blist" id="bApps"></div></div>
+  <div class="card c4"><h3>Paesi di destinazione <span class="sub">download</span></h3><div class="blist" id="bCountries"></div></div>
+  <div class="card c4"><h3>Domini più visitati <span class="sub">richieste</span></h3><div class="blist" id="bDomains"></div></div>
+  <div class="card c4"><h3>Categorie web <span class="sub">richieste</span></h3><div class="blist" id="bCats"></div></div>
+  <div class="card c4"><h3>Porte più bloccate <span class="sub">n. eventi</span></h3><div class="blist" id="bDenPort"></div></div>
+  <div class="card c12"><h3>Eventi recenti <span class="sub">blocchi, app negate, eventi di sistema</span></h3>
+    <div class="scroll" style="max-height:340px"><table class="tbl"><thead><tr><th>Ora</th><th>Tipo</th><th>Esito</th><th>Sorgente</th><th>Destinazione</th><th>Dettaglio</th></tr></thead>
+    <tbody id="evTbl"></tbody></table></div></div>
+</section>
+</section>
+<section class="page" data-page="attacks">
+<div class="bar"><h2>Attacchi bloccati dall'esterno</h2><span id="attIpChip" hidden></span><span class="sub" id="attNote"></span></div>
+<section class="grid">
+  <div class="card c12" id="attWarn" hidden style="border-color:rgba(251,179,21,.45)"></div>
+  <div class="card c8"><h3>Blocchi nel tempo <span class="sub" id="attTot"></span></h3>
+    <div class="leg" id="attLeg"></div><div class="chart" id="chAtt"></div></div>
+  <div class="card c4"><h3>Per tipo</h3><div class="blist" id="bAttType"></div></div>
+  <div class="card c4"><h3>IP che ci provano di più <span class="sub">n. blocchi</span></h3><div class="blist" id="bAttIp"></div></div>
+  <div class="card c4"><h3>Porte prese di mira</h3><div class="blist" id="bAttPort"></div></div>
+  <div class="card c4"><h3>Paesi di provenienza</h3><div class="blist" id="bAttCountry"></div></div>
+  <div class="card c12"><h3>Ultimi blocchi</h3><div class="scroll" style="max-height:300px"><table class="tbl">
+    <thead><tr><th>Ora</th><th>Tipo</th><th>Da</th><th>Paese</th><th>Verso</th><th>Porta</th><th>Dettaglio</th></tr></thead><tbody id="attTbl"></tbody></table></div></div>
+</section>
+</section>
+<section class="page" data-page="status">
+<div class="bar"><h2>Stato firewall</h2><span class="sub" id="histNote"></span></div>
+<section class="grid">
+  <div class="card c8"><h3>Banda WAN <span class="sub" id="wanIfLbl"></span></h3>
+    <div class="leg"><span><i style="background:var(--down)"></i>Download</span><span><i style="background:var(--up)"></i>Upload</span></div>
+    <div class="chart" id="chWan"></div></div>
+  <div class="card c4"><h3>Interfacce <span class="sub">adesso</span></h3>
+    <table class="tbl"><thead><tr><th>Porta</th><th>Stato</th><th class="r">↓</th><th class="r">↑</th></tr></thead><tbody id="ifTbl"></tbody></table></div>
+  <div class="card c12"><h3>Chi consuma la banda adesso <span class="sub">ultimi 60 secondi</span></h3><div class="hogs wide" id="hogsStatus"></div></div>
+  <div class="card c6"><h3>CPU e RAM <span class="sub">% di utilizzo</span></h3>
+    <div class="leg"><span><i style="background:var(--down)"></i>CPU</span><span><i style="background:var(--up)"></i>RAM</span></div>
+    <div class="chart" id="chSys"></div></div>
+  <div class="card c3"><h3>Servizi</h3><div class="chips" id="svc"></div></div>
+  <div class="card c3"><h3>Sistema e licenze</h3><div class="kv2" id="sysInfo"></div></div>
+</section>
+</section>
+<section class="page" data-page="config">
+<div class="bar"><h2>Configurazione firewall</h2><span class="sub" id="cfgNote"></span></div>
+<section class="grid">
+  <div class="card c12"><h3>Controlli sulla configurazione <span class="sub" id="chkSum"></span></h3><div id="chkList"></div></div>
+  <div class="card c12"><h3>Regole firewall <span class="sub">in ordine di applicazione</span></h3><div class="scroll" style="max-height:420px">
+    <table class="tbl"><thead><tr><th>#</th><th>Regola</th><th>Azione</th><th>Da</th><th>Verso</th><th>Servizi</th><th>Protezioni</th><th>Log</th></tr></thead><tbody id="cfgRules"></tbody></table></div></div>
+  <div class="card c6"><h3>Accesso al firewall per zona <span class="sub">servizi del firewall raggiungibili da ogni zona</span></h3><div class="scroll"><table class="tbl" id="cfgZones"></table></div></div>
+  <div class="card c6"><h3>Interfacce</h3><table class="tbl"><thead><tr><th>Porta</th><th>Nome</th><th>Zona</th><th>Indirizzo</th><th>Stato</th></tr></thead><tbody id="cfgIf"></tbody></table></div>
+  <div class="card c6"><h3>NAT</h3><div class="scroll" style="max-height:300px"><table class="tbl"><thead><tr><th>Regola</th><th>Origine → Destinazione</th><th>Traduzione</th></tr></thead><tbody id="cfgNat"></tbody></table></div></div>
+  <div class="card c6"><h3>DHCP</h3><div id="cfgDhcp"></div></div>
+  <div class="card c6"><h3>Utenti</h3><table class="tbl"><thead><tr><th>Utente</th><th>Tipo</th><th>Profilo / gruppo</th><th>SSL VPN</th><th>Stato</th></tr></thead><tbody id="cfgUsers"></tbody></table></div>
+  <div class="card c6"><h3>Amministrazione e servizi</h3><div class="kv2" id="cfgAdmin"></div></div>
+</section>
+</section>
+</main>
+<div id="tip"></div>
+<div id="toasts" aria-live="polite"></div>
+<div id="tvAlarm" role="alert"></div>
+
+<section class="page" data-page="manage">
+<div class="bar"><h2>Gestione</h2><span class="sub" id="mgNote"></span><button id="mgAdd" class="prim" style="margin-left:auto">+ Aggiungi firewall</button></div>
+<section class="grid">
+  <div class="card c12" id="mgWait" hidden></div>
+  <div class="card c12"><h3>Clienti, sedi e firewall</h3><div id="mgTree"></div></div>
+  <div class="card c12"><h3>Applicazioni collegate</h3><div id="mgPairs"></div></div>
+</section>
+</section>
+<dialog id="mgDlg" aria-labelledby="mgTitle">
+  <div style="display:flex;justify-content:space-between;gap:10px;align-items:start"><h3 id="mgTitle">Aggiungi firewall</h3><button id="mgClose" aria-label="Chiudi">✕</button></div>
+  <div id="mgBody"></div>
+</dialog>
+<dialog id="ipDlg" aria-labelledby="ipTitle">
+  <div style="display:flex;justify-content:space-between;gap:10px;align-items:start"><div><h3 id="ipTitle"></h3><div class="sub" id="ipSub"></div></div>
+    <button id="ipClose" aria-label="Chiudi">✕</button></div>
+  <div id="ipBody"></div>
+  <div class="sec"><b>Approfondisci su siti esterni</b><div class="ext" id="ipExt"></div>
+    <div class="sub" style="margin-top:6px;font-size:11px">Aprendo un link l'IP dell'attaccante viene mandato a quel sito. La dashboard da sola non contatta nessuno.</div></div>
+  <div class="acts" id="ipActs"></div>
+</dialog>
+<script src="/static/js/live.js?v={{V}}"></script>
+<script src="/static/js/manage.js?v={{V}}"></script>
+
+<script src="/static/js/app.js?v={{V}}"></script>
+</body>
+</html>

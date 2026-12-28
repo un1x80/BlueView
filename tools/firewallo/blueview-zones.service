@@ -1,0 +1,6 @@
+[Unit]
+Description=BlueView: zone di firewallo, vicini e peer WireGuard per node_exporter
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/blueview-zones

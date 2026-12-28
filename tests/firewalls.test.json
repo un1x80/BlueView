@@ -1,0 +1,10 @@
+{
+  "firewalls": [
+    {"id": "fw1", "name": "Primo", "type": "firewallo", "tenant": "Cliente", "site": "Milano",
+     "host": "10.0.0.1", "wan_if": "ppp0 eth1"},
+    {"id": "fw2", "name": "Secondo", "type": "firewallo", "tenant": "Cliente", "site": "Roma",
+     "host": "10.0.0.2", "syslog_from": ["192.0.2.2"], "serial": "SER-2", "silent_min": 0},
+    {"id": "solo", "name": "Da solo", "type": "firewallo", "host": "10.9.0.1"},
+    {"id": "bad id!", "name": "id non valido: ignorato", "host": "10.9.9.9"}
+  ]
+}

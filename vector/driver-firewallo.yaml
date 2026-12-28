@@ -1,0 +1,297 @@
+# Driver firewallo (Debian + nftables/iptables, https://github.com/un1x80/firewallo).
+# firewallo mette "log prefix" su ogni regola: arrivano le righe del kernel (via rsyslog, facility kern), es.
+#   INPUT_DROP : IN=ens22 OUT= MACSRC=.. SRC=1.2.3.4 DST=10.0.0.1 LEN=60 PROTO=TCP SPT=40000 DPT=22 SYN
+#   ACCEPTED tcp 22 lan2fw : IN=ens18 ...                (primo pacchetto di una connessione)
+#   ACCEPT state related-established:IN=.. OUT=..         (OGNI pacchetto delle connessioni aperte)
+# Le traduce nel modello comune (campi comuni: log_type=Firewall, log_subtype Allowed/Denied, src_ip, ...).
+# I pacchetti "established" vengono riassunti per connessione ogni 5 s (somma dei LEN = byte), così Loki non
+# riceve una riga per pacchetto; bytes_delta="1" dice a flowviz che i byte NON sono cumulativi per connessione.
+# ---------------- connessioni da conntrack (ulogd2 NFCT -> JSON, TCP 5140) ----------------
+# Una riga per evento: ct.event 1 = NEW (apertura), 2 = UPDATE (contatori periodici delle connessioni lunghe),
+# 4 = DESTROY (chiusura, con i byte totali). Contatori cumulativi per connessione:
+# flowviz fa la differenza per con_id. In Loki va solo la chiusura: una riga = una connessione completa.
+enrichment_tables:
+  fwzones:
+    type: file
+    file:
+      path: /zones/zones.csv
+      encoding: { type: csv }
+    schema: { fwkey: string, cidr: string, zone: string, device: string }
+
+sources:
+  drv_firewallo_ct_in:
+    type: socket
+    mode: tcp
+    address: 0.0.0.0:5140
+    decoding:
+      codec: json
+    framing:
+      method: newline_delimited
+
+transforms:
+  drv_firewallo_parse:
+    type: remap
+    inputs: [syslog_udp, syslog_tcp]
+    drop_on_abort: true
+    source: |
+      raw = to_string(.message) ?? ""
+      if !contains(raw, "kernel") || !contains(raw, " OUT=") { abort }
+      m, err = parse_regex(raw, r'\bkernel\b(?:\[\d+\])?:?(?:\s+-\s+-\s+(?:-|\[[^\]]*\]))?\s*(?:\[\s*\d+\.\d+\]\s*)?(?P<prefix>[^=]*?)\s*:?\s*IN=(?P<kv>\S*\s+OUT=.*)$')
+      if err != null { abort }
+      hn = ""
+      h, herr = parse_regex(raw, r'^<\d+>1 \S+ (?P<hn>\S+) ')
+      if herr == null { hn = h.hn }
+
+      # campi del kernel chiave=valore (i valori vuoti come "OUT=" diventano ""; LEN compare due volte, IP e UDP: si tiene il primo)
+      kvs = replace("IN=" + string!(m.kv), r'=(\s|$)', "=\"\"$1")
+      f = parse_key_value!(kvs, key_value_delimiter: "=", field_delimiter: " ", accept_standalone_key: true)
+      for_each(["LEN", "SRC", "DST", "PROTO", "SPT", "DPT", "IN", "OUT", "MAC", "MACSRC"]) -> |_i, k| {
+        v = get(f, [k]) ?? null
+        if is_array(v) { f = set!(f, [k], v[0]) }
+      }
+
+      pre = strip_whitespace(string!(m.prefix))
+      up = upcase(pre)
+      denied = contains(up, "DROP") || contains(up, "REJECT")
+      est = !denied && contains(up, "STATE")
+      # pacchetti bloccati verso multicast/broadcast (mDNS, SSDP, NetBIOS...): rumore di rete, non attacchi
+      dsts = to_string(f.DST) ?? ""
+      if denied && (match(dsts, r'^(22[4-9]|23\d)\.') || ends_with(dsts, ".255")) { abort }
+      ts = .timestamp
+      snd = .host
+
+      o = {}
+      o.timestamp = ts
+      o.sender = snd
+      o.fwkey = snd
+      o.vendor = "firewallo"
+      o.device_name = hn
+      o.fw_rule_name = pre
+      c, cerr = parse_regex(pre, r'(?P<c>\b(?:fw|lan|wan|dmz|vpns)2(?:fw|lan|wan|dmz|vpns)\b|\b(?:INPUT|OUTPUT|FORWARD)_DROP\b|\bstate\b|PortScan\S*)')
+      o.fw_chain = if cerr == null { c.c } else { "" }       # catena dal prefisso del log (lan2fw, INPUT_DROP, ...)
+      o.log_type = "Firewall"
+      o.log_component = if contains(up, "PORTSCAN") { "Port Scan" } else { "Firewall Rule" }
+      o.log_subtype = if denied { "Denied" } else { "Allowed" }
+      o.severity = "Information"
+      o.src_ip = f.SRC
+      o.dst_ip = f.DST
+      o.protocol = f.PROTO
+      o.src_port = f.SPT
+      o.dst_port = f.DPT
+      o.in_interface = f.IN
+      o.out_interface = f.OUT
+      len = to_int(f.LEN) ?? 0
+      # MAC del mittente: MAC=dst(6):src(6):tipo, oppure MACSRC= (log con "flags all")
+      mac = ""
+      if is_string(f.MACSRC) { mac = string!(f.MACSRC) }
+      if mac == "" && is_string(f.MAC) && length(string!(f.MAC)) >= 35 { mac = slice!(string!(f.MAC), 18, 35) }
+
+      # paese per gli IP pubblici (codice a 3 lettere, come nel modello comune)
+      for_each(["src", "dst"]) -> |_i, side| {
+        ip = get(o, [side + "_ip"]) ?? null
+        if is_string(ip) && !is_empty(string!(ip)) {
+          g, gerr = get_enrichment_table_record("geoip", {"ip": ip})
+          if gerr == null {
+            cc = g.country.iso_code
+            if is_string(cc) {
+              x, xerr = get_enrichment_table_record("iso3", {"iso2": cc})
+              c3 = cc
+              if xerr == null { c3 = x.iso3 }
+              o = set!(o, [side + "_country"], c3)
+            }
+          }
+        }
+      }
+
+      # identificativo della connessione: client (porta più alta) -> server, così i pacchetti nei due versi coincidono
+      sp = to_int(o.src_port) ?? 0
+      dp = to_int(o.dst_port) ?? 0
+      from_client = sp >= dp
+      a = to_string(o.src_ip) ?? ""
+      b = to_string(o.dst_ip) ?? ""
+      pa = to_string(o.src_port) ?? ""
+      pb = to_string(o.dst_port) ?? ""
+      pr = to_string(o.protocol) ?? ""
+      o.con_id = if from_client { a + ":" + pa + ">" + b + ":" + pb + "/" + pr } else { b + ":" + pb + ">" + a + ":" + pa + "/" + pr }
+
+      if est {
+        # pacchetto di una connessione già aperta: orientato client -> server per il riassunto
+        o.con_event = "Interim"
+        o.bytes_delta = "1"
+        o.packets = 1
+        if from_client {
+          o.bytes_sent = len
+          o.bytes_received = 0
+          if mac != "" { o.src_mac = mac; o.src_mac_if = f.IN }
+        } else {
+          o.src_ip = b
+          o.dst_ip = a
+          o.src_port = pb
+          o.dst_port = pa
+          sc = o.src_country
+          o.src_country = o.dst_country
+          o.dst_country = sc
+          o.bytes_sent = 0
+          o.bytes_received = len
+          if mac != "" { o.dst_mac = mac }
+        }
+      } else {
+        o.con_event = if denied { "" } else { "Start" }
+        o.bytes_delta = "1"
+        o.bytes_sent = len
+        o.bytes_received = 0
+        if mac != "" { o.src_mac = mac; o.src_mac_if = f.IN }
+      }
+      o.flow = if est { "est" } else { "one" }
+      . = compact(o)
+
+  drv_firewallo_zone:
+    inputs: [drv_firewallo_parse]
+    type: remap
+    source: &zonevrl |
+      # zona di ogni lato e catena di firewallo (lan2wan, wan2fw, ...), dalla mappa che flowviz scrive in /zones/zones.csv
+      # (reti delle interfacce e indirizzi del firewall, pubblicati dal firewall con lo script blueview-zones).
+      # La sorgente è chi apre la connessione (o il mittente del pacchetto bloccato).
+      zr = []
+      if is_string(.fwkey) { zr = find_enrichment_table_records("fwzones", {"fwkey": .fwkey}) ?? [] }
+      if length(zr) > 0 {
+        priv = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "fc00::/7", "fe80::/10"]
+        for_each(["src", "dst"]) -> |_i, side| {
+          ip = get(., [side + "_ip"]) ?? null
+          z = ""
+          dv = ""
+          if is_string(ip) {
+            for_each(zr) -> |_j, r| {
+              if z == "" && (ip_cidr_contains(r.cidr, ip) ?? false) {
+                z = to_string(r.zone) ?? ""
+                dv = to_string(r.device) ?? ""
+              }
+            }
+            if z == "" && !(ip_cidr_contains(priv, ip) ?? true) { z = "wan" }
+          }
+          if z != "" { . = set!(., [side + "_zone"], z) }
+          if dv != "" { . = set!(., [side + "_if"], dv) }
+        }
+        if is_string(.src_zone) && is_string(.dst_zone) { .chain = string!(.src_zone) + "2" + string!(.dst_zone) }
+      }
+      if !exists(.chain) && is_string(.fw_chain) && match(string!(.fw_chain), r'^(fw|lan|wan|dmz|vpns)2(fw|lan|wan|dmz|vpns)$') { .chain = .fw_chain }
+
+  drv_firewallo_route:
+    type: route
+    inputs: [drv_firewallo_zone]
+    route:
+      est: '.flow == "est"'
+    reroute_unmatched: true
+
+  drv_firewallo_reduce:
+    type: reduce
+    inputs: [drv_firewallo_route.est]
+    group_by: [con_id]
+    end_every_period_ms: 5000
+    expire_after_ms: 5000
+    merge_strategies:
+      bytes_sent: sum
+      bytes_received: sum
+      packets: sum
+
+  drv_firewallo_out_conn:
+    type: remap
+    inputs: [drv_firewallo_reduce]
+    source: |
+      del(.flow)
+      del(.timestamp_end)
+
+  drv_firewallo_out_one:
+    type: remap
+    inputs: [drv_firewallo_route._unmatched]
+    source: |
+      del(.flow)
+
+  # ---- connessioni conntrack ----
+  drv_firewallo_ct:
+    type: remap
+    inputs: [drv_firewallo_ct_in]
+    drop_on_abort: true
+    source: |
+      e = .
+      ev = to_int(get(e, ["ct.event"]) ?? 0) ?? 0
+      if ev == 0 { abort }
+      # ulogd2 JSON scrive gli IP in src_ip / dest_ip; altre versioni in orig.ip.saddr.str / orig.ip.daddr.str
+      src = get(e, ["orig.ip.saddr.str"]) ?? null
+      if src == null { src = get(e, ["src_ip"]) ?? null }
+      dst = get(e, ["orig.ip.daddr.str"]) ?? null
+      if dst == null { dst = get(e, ["dest_ip"]) ?? null }
+      if !is_string(src) || !is_string(dst) { abort }
+      pn = to_int(get(e, ["orig.ip.protocol"]) ?? 0) ?? 0
+      proto = if pn == 6 { "TCP" } else if pn == 17 { "UDP" } else if pn == 1 { "ICMP" } else if pn == 58 { "ICMPv6" } else { to_string(pn) }
+      st = to_int(get(e, ["flow.start.sec"]) ?? 0) ?? 0
+      o = {}
+      o.timestamp = .timestamp
+      o.sender = .host
+      o.fwkey = .host
+      o.vendor = "firewallo"
+      o.device_name = get(e, ["dvc"]) ?? ""
+      o.log_type = "Firewall"
+      o.log_component = "Conntrack"
+      o.log_subtype = "Allowed"
+      o.severity = "Information"
+      o.con_event = if ev == 1 { "Start" } else if ev == 4 { "Stop" } else { "Interim" }
+      o.con_id = to_string(get(e, ["ct.id"]) ?? "") ?? ""
+      o.con_id = o.con_id + "-" + to_string(st)
+      o.src_ip = src
+      o.dst_ip = dst
+      o.protocol = proto
+      sp = get(e, ["orig.l4.sport"]) ?? null
+      dp = get(e, ["orig.l4.dport"]) ?? null
+      if sp != null { o.src_port = to_string(sp) ?? null }
+      if dp != null { o.dst_port = to_string(dp) ?? null }
+      o.bytes_sent = to_int(get(e, ["orig.raw.pktlen"]) ?? 0) ?? 0
+      o.bytes_received = to_int(get(e, ["reply.raw.pktlen"]) ?? 0) ?? 0
+      o.packets_sent = to_int(get(e, ["orig.raw.pktcount"]) ?? 0) ?? 0
+      o.packets_received = to_int(get(e, ["reply.raw.pktcount"]) ?? 0) ?? 0
+      o.start = st
+      en = to_int(get(e, ["flow.end.sec"]) ?? 0) ?? 0
+      if ev == 4 && en > 0 && st > 0 { o.duration = en - st }
+      # NAT: la risposta torna a un indirizzo diverso dal mittente originale (es. IP pubblico della WAN)
+      rd = get(e, ["reply.ip.daddr.str"]) ?? null
+      if is_string(rd) && rd != src { o.nat_ip = rd }
+      for_each(["src", "dst"]) -> |_i, side| {
+        ip = get(o, [side + "_ip"]) ?? null
+        if is_string(ip) {
+          g, gerr = get_enrichment_table_record("geoip", {"ip": ip})
+          if gerr == null {
+            cc = g.country.iso_code
+            if is_string(cc) {
+              x, xerr = get_enrichment_table_record("iso3", {"iso2": cc})
+              c3 = cc
+              if xerr == null { c3 = x.iso3 }
+              o = set!(o, [side + "_country"], c3)
+            }
+          }
+        }
+      }
+      . = compact(o)
+
+  drv_firewallo_ct_zone:
+    inputs: [drv_firewallo_ct]
+    type: remap
+    source: *zonevrl
+
+  drv_firewallo_ct_route:
+    type: route
+    inputs: [drv_firewallo_ct_zone]
+    route:
+      stop: '.con_event == "Stop"'
+    reroute_unmatched: true
+
+  # chiusure: in Loki (una riga per connessione) e a flowviz
+  drv_firewallo_out_ct:
+    type: remap
+    inputs: [drv_firewallo_ct_route.stop]
+    source: '.'
+
+  # aperture e aggiornamenti: solo a flowviz (Live, banda in tempo reale)
+  drv_firewallo_live_ct:
+    type: remap
+    inputs: [drv_firewallo_ct_route._unmatched]
+    source: '.'

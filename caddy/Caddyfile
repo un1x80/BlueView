@@ -1,0 +1,22 @@
+# HTTPS davanti alla dashboard.
+# BLUEVIEW_HOST: nome o IP con cui si apre BlueView (es. blueview.example.com oppure 192.168.10.5)
+# BLUEVIEW_TLS:  "internal" = certificato dalla CA interna di Caddy (rete interna; il browser va istruito a fidarsi
+#                della CA, vedi docs/INSTALL-blueview.md), oppure un indirizzo email = certificato Let's Encrypt
+#                (serve un nome DNS pubblico e le porte 80/443 raggiungibili da internet).
+{
+	# se si entra con l'IP il browser non dice il nome del server: usa comunque questo certificato
+	default_sni {$BLUEVIEW_HOST}
+}
+
+{$BLUEVIEW_HOST} {
+	tls {$BLUEVIEW_TLS}
+	encode gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		# chi può mostrare BlueView in una cornice (Content-Security-Policy frame-ancestors) lo decide flowviz:
+		# BLUEVIEW_FRAME_ORIGINS in .env più le applicazioni collegate dalla pagina Gestione, senza riavvii
+		Referrer-Policy same-origin
+	}
+	reverse_proxy flowviz:8080
+}

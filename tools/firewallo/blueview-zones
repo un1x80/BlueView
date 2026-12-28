@@ -1,0 +1,87 @@
+#!/bin/bash
+# BlueView: pubblica per node_exporter (collector textfile) le zone di firewallo, i vicini IP->MAC, i peer WireGuard
+# e le regole nft caricate con i loro contatori.
+# Legge /etc/firewallo/firewallo.conf (LANIF, WANIF, DMZIF, VPNIF), gli indirizzi delle interfacce e "nft list ruleset".
+# Non modifica niente.
+# Da lanciare ogni minuto (timer systemd blueview-zones.timer).
+set -u
+CONF=${CONF:-/etc/firewallo/firewallo.conf}
+OUT=${OUT:-/var/lib/prometheus/node-exporter/blueview.prom}
+TMP=$(mktemp "${OUT}.XXXXXX") || exit 1
+trap 'rm -f "$TMP"' EXIT
+
+val() { sed -n -E "s/^$1=\"?([^\"#]*)\"?.*/\1/p" "$CONF" | tail -1; }
+declare -A ZONE
+for z in LAN:lan WAN:wan DMZ:dmz VPN:vpns; do
+  for i in $(val "${z%%:*}IF"); do ZONE[$i]=${z##*:}; done
+done
+esc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
+
+{
+  echo "# HELP blueview_net Reti delle interfacce con la zona di firewallo (lan, wan, dmz, vpns; altro = interfaccia non in firewallo.conf)."
+  echo "# TYPE blueview_net gauge"
+  ip -o addr show | awk '$3=="inet"||$3=="inet6"{print $2, $4}' | while read -r dev cidr; do
+    dev=${dev%%@*}
+    [ "$dev" = lo ] && continue
+    case "$cidr" in fe80:*) continue;; esac
+    # indirizzi punto-punto (ppp0: "185.x.x.x peer ...") senza prefisso: /32 o /128
+    case "$cidr" in */*) ;; *:*) cidr="$cidr/128";; *) cidr="$cidr/32";; esac
+    echo "blueview_net{device=\"$dev\",cidr=\"$cidr\",zone=\"${ZONE[$dev]:-altro}\"} 1"
+  done
+  for dev in "${!ZONE[@]}"; do
+    ip link show "$dev" >/dev/null 2>&1 || echo "blueview_net{device=\"$dev\",cidr=\"\",zone=\"${ZONE[$dev]}\"} 0"
+  done
+
+  echo "# HELP blueview_neigh Vicini IP -> MAC visti dal firewall."
+  echo "# TYPE blueview_neigh gauge"
+  ip neigh show | awk '$4=="lladdr" && $NF!="FAILED" && $NF!="INCOMPLETE" {print $1, $3, $5}' | while read -r ip dev mac; do
+    case "$ip" in fe80:*) continue;; esac
+    echo "blueview_neigh{ip=\"$ip\",device=\"$dev\",mac=\"$mac\",zone=\"${ZONE[$dev]:-altro}\"} 1"
+  done
+
+  if command -v wg >/dev/null 2>&1; then
+    echo "# HELP blueview_wg_latest_handshake_seconds Ultimo handshake del peer WireGuard (epoch, 0 = mai)."
+    echo "# TYPE blueview_wg_latest_handshake_seconds gauge"
+    echo "# TYPE blueview_wg_receive_bytes_total counter"
+    echo "# TYPE blueview_wg_transmit_bytes_total counter"
+    wg show all dump 2>/dev/null | awk -F'\t' 'NF==9 {print $1, $2, $4, $5, $6, $7, $8}' |
+    while read -r dev key ep allowed hs rx tx; do
+      lab="device=\"$dev\",peer=\"${key:0:16}\",allowed_ips=\"$(esc "$allowed")\",endpoint=\"$(esc "$ep")\""
+      echo "blueview_wg_latest_handshake_seconds{$lab} $hs"
+      echo "blueview_wg_receive_bytes_total{$lab} $rx"
+      echo "blueview_wg_transmit_bytes_total{$lab} $tx"
+    done
+  fi
+
+  # regole nft caricate (la verità, qualunque sia la configurazione che le ha generate), una serie per regola:
+  # valore = pacchetti contati dalla regola (NaN se la regola non ha "counter"); pos = posizione nella catena.
+  if command -v nft >/dev/null 2>&1; then
+    echo "# HELP blueview_chain Catene nft: hook e politica (vuoti per le catene raggiunte solo con jump)."
+    echo "# TYPE blueview_chain gauge"
+    echo "# HELP blueview_rule_packets_total Pacchetti contati da ogni regola nft (dall'ultimo caricamento delle regole)."
+    echo "# TYPE blueview_rule_packets_total counter"
+    nft -a list ruleset 2>/dev/null | awk '
+      function esc(x) { gsub(/\\/, "\\\\", x); gsub(/"/, "\\\"", x); return x }
+      function flush_chain() { if (chain != "") printf "blueview_chain{family=\"%s\",table=\"%s\",chain=\"%s\",hook=\"%s\",policy=\"%s\"} 1\n", fam, tbl, esc(chain), hook, pol }
+      /^table / { fam = $2; tbl = $3; depth = 1; next }
+      /^[ \t]*(chain|set|map|flowtable|counter|quota|limit|ct|secmark|synproxy) .*\{([ \t]*#.*)?$/ {
+        if (depth == 1 && $1 == "chain") { chain = $2; hook = ""; pol = ""; pos = 0; inchain = 1 } else inchain = 0
+        depth++; next }
+      /^[ \t]*\}[ \t]*$/ { if (depth == 2 && inchain) { flush_chain(); chain = ""; inchain = 0 } depth--; next }
+      depth == 2 && inchain && /^[ \t]*type .* hook / {
+        for (i = 1; i <= NF; i++) { if ($i == "hook") hook = $(i + 1); if ($i == "policy") { pol = $(i + 1); sub(/;$/, "", pol) } }
+        next }
+      depth == 2 && inchain && NF {
+        line = $0; h = ""; pk = "NaN"
+        if (match(line, /# handle [0-9]+[ \t]*$/)) { h = substr(line, RSTART + 9, RLENGTH - 9); gsub(/[ \t]/, "", h); line = substr(line, 1, RSTART - 1) }
+        if (match(line, /counter packets [0-9]+ bytes [0-9]+/)) { split(substr(line, RSTART, RLENGTH), c, " "); pk = c[3]
+          line = substr(line, 1, RSTART - 1) "counter" substr(line, RSTART + RLENGTH) }
+        gsub(/^[ \t]+|[ \t]+$/, "", line); gsub(/[ \t]+/, " ", line)
+        pos++
+        printf "blueview_rule_packets_total{family=\"%s\",table=\"%s\",chain=\"%s\",pos=\"%d\",handle=\"%s\",rule=\"%s\"} %s\n", fam, tbl, esc(chain), pos, h, esc(line), pk }
+    '
+  fi
+} > "$TMP"
+chmod 644 "$TMP"
+mv "$TMP" "$OUT"
+trap - EXIT

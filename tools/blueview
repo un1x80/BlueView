@@ -1,0 +1,164 @@
+#!/bin/sh
+# BlueView: comandi di servizio. Da lanciare nella cartella di BlueView (quella di docker-compose.yml).
+#
+#   tools/blueview version            versione di BlueView (file e immagine di flowviz in uso)
+#   tools/blueview update [X.Y.Z]     aggiorna a una versione (senza: l'ultima); con una vecchia si torna indietro
+#   tools/blueview drivers            driver aggiuntivi installati in drivers.d/ (versione, BlueView richiesto)
+#   tools/blueview drivers sync       aggiorna COMPOSE_FILE in .env con i compose.yml dei driver presenti
+#   tools/blueview drivers pack NOME  crea blueview-driver-NOME-VERSIONE.tar.gz dalla cartella drivers.d/NOME
+#   tools/blueview test               test automatici sul codice di questa cartella (immagine costruita qui)
+#   tools/blueview release X.Y.Z      solo sviluppo: controlli, versione, changelog, tag e push (l'immagine la fa GitHub)
+#
+# Dopo aver aggiunto, aggiornato o tolto un driver:
+#   tools/blueview drivers sync && sudo docker compose up -d --force-recreate --remove-orphans
+set -eu
+cd "$(dirname "$0")/.."
+
+IMAGE=ghcr.io/un1x80/blueview-flowviz
+# driver privati: i loro nomi non devono mai comparire nel core pubblicato (scritti a pezzi perché il controllo
+# non trovi questa stessa riga)
+PRIVATE='soph''os|forti''net|forti''gate|kuber''netes|cil''ium|hub''ble'
+
+version() { cat flowviz/VERSION; }
+
+# docker con sudo se l'utente non è nel gruppo docker
+docker_cmd() { if docker info >/dev/null 2>&1; then docker "$@"; else sudo docker "$@"; fi; }
+
+# valore di un campo di driver.json (senza dipendere da jq)
+field() { sed -n "s/^[[:space:]]*\"$2\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p" "$1" | head -n 1; }
+
+# scrive (o aggiunge) una riga CHIAVE=valore in .env lasciando il resto, e i permessi, com'è
+env_set() {
+    tmp=$(mktemp .env.XXXXXX)
+    grep -v "^$1=" .env > "$tmp" || true
+    echo "$1=$2" >> "$tmp"
+    cat "$tmp" > .env && rm -f "$tmp"
+}
+
+drivers_list() {
+    found=0
+    for j in drivers.d/*/driver.json; do
+        [ -f "$j" ] || continue
+        found=1
+        d=$(dirname "$j")
+        printf '%-12s %-8s richiede BlueView %-6s %s\n' "$(field "$j" name)" "$(field "$j" version)" \
+            "$(field "$j" requires)" "$([ -f "$d/compose.yml" ] && echo '(con servizi in compose.yml)' || true)"
+    done
+    [ "$found" = 1 ] || echo "nessun driver aggiuntivo in drivers.d/ (BlueView $(version), driver di serie: firewallo)"
+}
+
+drivers_sync() {
+    [ -f .env ] || { echo "manca .env: copialo da .env.example" >&2; exit 1; }
+    files=docker-compose.yml
+    [ -f docker-compose.override.yml ] && files="$files:docker-compose.override.yml"
+    # sviluppo: flowviz dai file della cartella, con riavvio automatico (vedi docker-compose.dev.yml)
+    grep -qx 'BLUEVIEW_DEV=1' .env && [ -f docker-compose.dev.yml ] && files="$files:docker-compose.dev.yml"
+    for c in drivers.d/*/compose.yml; do [ -f "$c" ] && files="$files:$c"; done
+    env_set COMPOSE_FILE "$files"
+    echo "COMPOSE_FILE=$files"
+}
+
+drivers_pack() {
+    n=${1:?"indica il nome del driver (cartella in drivers.d/)"}
+    j="drivers.d/$n/driver.json"
+    [ -f "$j" ] || { echo "manca $j" >&2; exit 1; }
+    v=$(field "$j" version)
+    out="blueview-driver-$n-$v.tar.gz"
+    tar --exclude='__pycache__' --exclude='*.pyc' -C drivers.d -czf "$out" "$n"
+    echo "$out"
+}
+
+# confronto di versioni X.Y.Z: vero se $1 < $2
+older() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -t. -k1,1n -k2,2n -k3,3n | head -n 1)" = "$1" ]; }
+
+show_version() {
+    echo "BlueView $(version) (file di questa cartella)"
+    v=$(sed -n 's/^BLUEVIEW_VERSION=//p' .env 2>/dev/null | tail -n 1)
+    echo "immagine di flowviz: $IMAGE:${v:-latest}"
+    grep -qx 'BLUEVIEW_DEV=1' .env 2>/dev/null && echo "modo sviluppo: flowviz gira dai file di ./flowviz" || true
+}
+
+# ---------- aggiornamento di un'installazione: niente compilazione, l'immagine è già pronta ----------
+update() {
+    [ -f .env ] || { echo "manca .env: copialo da .env.example" >&2; exit 1; }
+    [ -d .git ] || { echo "questa cartella non è un clone git di BlueView: sostituisci i file a mano (vedi la guida)" >&2; exit 1; }
+    if grep -qx 'BLUEVIEW_DEV=1' .env; then echo "modo sviluppo attivo (BLUEVIEW_DEV=1): qui non si aggiorna con update" >&2; exit 1; fi
+    if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+        echo "ci sono file di BlueView modificati a mano (git status): l'aggiornamento li sovrascriverebbe" >&2; exit 1
+    fi
+    git fetch --quiet --tags origin
+    want=${1:-}
+    if [ -z "$want" ]; then
+        want=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' | sed 's/^v//' | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)
+        [ -n "$want" ] || { echo "nessuna versione pubblicata" >&2; exit 1; }
+    fi
+    want=${want#v}
+    git rev-parse -q --verify "refs/tags/v$want" >/dev/null || { echo "la versione $want non esiste (tools/blueview update senza numero = l'ultima)" >&2; exit 1; }
+    now=$(version)
+    echo "BlueView $now -> $want"
+    for j in drivers.d/*/driver.json; do
+        [ -f "$j" ] || continue
+        r=$(field "$j" requires)
+        [ -n "$r" ] && older "$want" "$r" && echo "attenzione: il driver $(field "$j" name) richiede BlueView $r" >&2
+    done
+    git -c advice.detachedHead=false checkout --quiet "v$want"
+    env_set BLUEVIEW_VERSION "$want"
+    drivers_sync >/dev/null
+    docker_cmd compose pull flowviz
+    docker_cmd compose up -d --force-recreate --remove-orphans
+    echo "fatto: BlueView $want. Per tornare indietro: tools/blueview update $now"
+}
+
+# ---------- test sul codice di questa cartella (costruisce l'immagine qui, solo per i test) ----------
+run_tests() {
+    docker_cmd build -q -t blueview-flowviz ./flowviz >/dev/null
+    docker_cmd run --rm -v "$PWD/tests:/tests:ro" blueview-flowviz python -m unittest discover -s /tests
+}
+
+# ---------- rilascio di una versione (sviluppo): l'immagine la compila GitHub Actions dal tag ----------
+release() {
+    v=${1:?"indica la versione, es. tools/blueview release 0.2.0"}
+    echo "$v" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "versione non valida: $v (formato X.Y.Z)" >&2; exit 1; }
+    [ "$(git branch --show-current)" = main ] || { echo "il rilascio si fa dal ramo main" >&2; exit 1; }
+    [ -z "$(git status --porcelain)" ] || { echo "ci sono modifiche non salvate in git: prima fai il commit" >&2; exit 1; }
+    git rev-parse -q --verify "refs/tags/v$v" >/dev/null && { echo "il tag v$v esiste già" >&2; exit 1; }
+    grep -q "^## $v (in preparazione)" CHANGELOG.md || { echo "in CHANGELOG.md manca la sezione \"## $v (in preparazione)\"" >&2; exit 1; }
+    grep -q "^## $v (in preparation)" CHANGELOG.en.md || { echo "in CHANGELOG.en.md manca la sezione \"## $v (in preparation)\"" >&2; exit 1; }
+    echo "controllo che non ci sia niente dei driver privati..."
+    if git ls-files | grep -iqE "$PRIVATE" || git grep -qiE "$PRIVATE" HEAD -- . || grep -qiE "$PRIVATE" CHANGELOG.md CHANGELOG.en.md; then
+        echo "trovate menzioni dei driver privati (git ls-files / git grep): il rilascio si ferma" >&2; exit 1
+    fi
+    echo "test..."
+    run_tests
+    for f in flowviz/static/js/*.js; do node --check "$f"; done 2>/dev/null || echo "(node non c'è: controllo del JavaScript saltato)"
+    today=$(date +%Y-%m-%d)
+    echo "$v" > flowviz/VERSION
+    sed -i "s/^## $v (in preparazione)/## $v ($today)/" CHANGELOG.md
+    sed -i "s/^## $v (in preparation)/## $v ($today)/" CHANGELOG.en.md
+    sed -i "s/^BLUEVIEW_VERSION=.*/BLUEVIEW_VERSION=$v/" .env.example
+    git add flowviz/VERSION CHANGELOG.md CHANGELOG.en.md .env.example
+    git commit -q -m "BlueView $v"
+    git tag -a "v$v" -m "BlueView $v"
+    echo "pronto: commit e tag v$v. Li mando su GitHub (main e v$v)? GitHub compilerà l'immagine $IMAGE:$v [s/N]"
+    read -r ok
+    case "$ok" in
+        s|S|si|sì) git push origin main "v$v"
+                   echo "inviato. Avanzamento: gh run list --workflow=release.yml (qualche minuto), poi: tools/blueview update $v sui server" ;;
+        *) echo "non inviato: per annullare  git tag -d v$v && git reset --hard HEAD~1" ;;
+    esac
+}
+
+case "${1:-}" in
+    version) show_version ;;
+    update) update "${2:-}" ;;
+    test) run_tests ;;
+    release) release "${2:-}" ;;
+    drivers)
+        case "${2:-}" in
+            "") drivers_list ;;
+            sync) drivers_sync ;;
+            pack) drivers_pack "${3:-}" ;;
+            *) echo "uso: tools/blueview drivers [sync | pack NOME]" >&2; exit 2 ;;
+        esac ;;
+    *) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

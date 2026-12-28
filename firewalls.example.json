@@ -1,0 +1,28 @@
+{
+  "firewalls": [
+    {
+      "id": "fw-firewallo",
+      "name": "Firewall sede",
+      "type": "firewallo",
+      "tenant": "Cliente_Esempio",
+      "site": "Sede",
+      "host": "192.0.2.10",
+      "syslog_from": [
+        "192.0.2.10"
+      ],
+      "wan_if": "ppp0 ens19",
+      "city": "Perugia"
+    },
+    {
+      "id": "fwsim",
+      "name": "Simulatore (dati simulati)",
+      "type": "firewallo",
+      "tenant": "Cliente_Esempio",
+      "site": "Prova",
+      "host": "192.0.2.30",
+      "metrics_port": 9101,
+      "wan_if": "ppp0",
+      "city": "Roma"
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+# Parte comune: riceve i syslog, li passa ai driver dei vendor (file driver-*.yaml in questa cartella)
+# e manda a Loki e a flowviz quello che i driver producono (componenti che si chiamano drv_<vendor>_out...).
+# Un driver non incluso nella distribuzione = file driver-<vendor>.yaml assente: i suoi log vengono ignorati.
+sources:
+  syslog_udp:
+    type: socket
+    mode: udp
+    address: 0.0.0.0:514
+  syslog_tcp:
+    type: socket
+    mode: tcp
+    address: 0.0.0.0:514
+
+enrichment_tables:
+  geoip:            # IP -> paese (DB-IP Lite, CC BY 4.0, https://db-ip.com) per i vendor che non lo mettono nei log
+    type: mmdb
+    path: /geoip/dbip-country-lite.mmdb
+  iso3:             # codice paese a 2 lettere -> 3 lettere (come nel modello comune e nel globo)
+    type: file
+    file:
+      path: /geoip/iso2_iso3.csv
+      encoding:
+        type: csv
+    schema:
+      iso2: string
+      iso3: string
+
+
+transforms:
+  # etichette di Loki uguali per tutti i vendor: chi non ha la catena la ha vuota, e Loki la ignora
+  bv_loki_prep:
+    type: remap
+    inputs: ["drv_*_out*"]
+    source: |
+      if !exists(.chain) { .chain = "" }
+
+sinks:
+  loki:
+    type: loki
+    inputs: [bv_loki_prep]
+    endpoint: http://loki:3100
+    encoding:
+      codec: json
+    labels:
+      job: "{{ vendor }}"
+      log_type: "{{ log_type }}"
+      log_component: "{{ log_component }}"
+      log_subtype: "{{ log_subtype }}"
+      severity: "{{ severity }}"
+      fwkey: "{{ fwkey }}"
+      chain: "{{ chain }}"              # firewallo: catena (lan2wan, wan2fw, ...); assente per gli altri vendor
+    out_of_order_action: accept
+    remove_label_fields: false
+
+  flowviz:
+    type: http
+    inputs: ["drv_*_out*", "drv_*_live*"]       # *_live* = eventi che servono solo al tempo reale, non salvati in Loki
+    uri: http://flowviz:8081/ingest
+    method: post
+    encoding:
+      codec: json
+    framing:
+      method: newline_delimited
+    batch:
+      timeout_secs: 1
+      max_events: 5000
+    healthcheck:
+      enabled: false
+    buffer:
+      type: memory
+      max_events: 200000
+      when_full: drop_newest

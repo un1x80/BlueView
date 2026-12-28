@@ -1,0 +1,55 @@
+BlueView Driver Exception
+Version 1.0
+
+Copyright (C) 2026 Matteo Fioriti
+
+This is an additional permission under section 7 of the GNU General Public
+License, version 3 ("GPLv3"). It applies to BlueView, which is licensed under
+the GPLv3 (see the file LICENSE), and it is granted by the copyright holder
+of BlueView.
+
+0. Definitions
+
+"BlueView" means the work distributed under the GPLv3 by the copyright holder
+named above, including any later version of it that carries this exception.
+
+"Driver Interface" means the ways in which BlueView loads and uses support
+for a kind of firewall: Python modules supplied by a driver, wherever
+BlueView loads them from; the functions, classes, constants and data of
+BlueView's own Python modules that such modules use by name; Vector
+configuration files for drivers; language files for drivers; and the
+additional Docker Compose, Prometheus and exporter configuration files that a
+driver supplies.
+
+"Driver" means a work that adds support for one or more kinds of firewall to
+BlueView, that interacts with BlueView only through the Driver Interface, and
+that contains no part of BlueView other than the names, data structures and
+calling conventions needed to use the Driver Interface.
+
+"Authorised Driver" means a Driver whose copyright holder is the copyright
+holder of BlueView, or that the copyright holder of BlueView has authorised
+in writing to make use of this exception.
+
+1. Additional permission
+
+You may combine BlueView with one or more Authorised Drivers, and convey the
+resulting combination, without the Authorised Drivers becoming subject to the
+GPLv3, provided that:
+
+  a) BlueView itself, and any modification of it, remain under the GPLv3
+     (with or without this exception) and you comply with the GPLv3 for it;
+
+  b) each Authorised Driver is conveyed under the terms set by its own
+     copyright holder.
+
+2. What this exception does not do
+
+This exception does not change the licence of BlueView: any work based on
+BlueView other than an Authorised Driver remains subject to the GPLv3.
+It gives no permission for Drivers that are not Authorised Drivers.
+
+3. Removing the exception
+
+As allowed by section 7 of the GPLv3, if you modify BlueView you may extend
+this exception to your version, but you are not obliged to do so. If you do
+not wish to do so, delete this exception statement from your version.

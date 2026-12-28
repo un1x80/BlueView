@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Collega un'applicazione – BlueView</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg stroke='%23338ced' stroke-width='1.6' stroke-opacity='.8'%3E%3Cpath d='M16 16 6.5 7.5M16 16l9.5-8.5M16 16l-9.5 8.5M16 16l9.5 8.5M6.5 7.5h19M6.5 24.5h19'/%3E%3C/g%3E%3Cg fill='%23191919' stroke='%237cc0ff' stroke-width='1.8'%3E%3Ccircle cx='6.5' cy='7.5' r='2.6'/%3E%3Ccircle cx='25.5' cy='7.5' r='2.6'/%3E%3Ccircle cx='6.5' cy='24.5' r='2.6'/%3E%3Ccircle cx='25.5' cy='24.5' r='2.6'/%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='4.6' fill='%234ea3f5'/%3E%3Ccircle cx='16' cy='16' r='1.7' fill='%230b0b0b'/%3E%3C/svg%3E">
+<!--I18N-->
+<style>
+  :root { color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c; --axis: #474747;
+    --down: #338ced; --critical: #dc3c3d; }
+  html, body { margin: 0; height: 100%; background: var(--page); color: var(--ink);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { min-height: 100%; display: grid; place-items: center; padding: 24px; box-sizing: border-box; }
+  .card { width: min(520px, 100%); background: var(--surface); border: 1px solid var(--axis); border-radius: 12px; padding: 28px; box-sizing: border-box; }
+  h1 { margin: 0 0 4px; font-size: 22px; display: flex; align-items: center; gap: 10px; }
+  h1 .bv-logo { width: 30px; height: 30px; flex: none; }
+  /* bagliore neon dietro il nome (come nella barra della dashboard) */
+  .bv-name { color: #f2f8ff; text-shadow: 0 0 4px rgba(120,185,255,.9), 0 0 12px rgba(51,140,237,.85), 0 0 26px rgba(51,140,237,.55), 0 0 44px rgba(51,140,237,.30); }
+  .sub { color: var(--ink-2); margin: 0 0 22px; }
+  .btn { display: block; width: 100%; box-sizing: border-box; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--down);
+    background: var(--down); color: #fff; font: inherit; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; }
+  .btn:hover { filter: brightness(1.1); }
+  .btn.sec { background: transparent; color: var(--ink); border-color: var(--axis); }
+  .or { display: flex; align-items: center; gap: 10px; color: var(--ink-2); font-size: 12px; margin: 18px 0; }
+  .or::before, .or::after { content: ""; flex: 1; border-top: 1px solid var(--axis); }
+  label { display: block; font-size: 12px; color: var(--ink-2); margin: 10px 0 4px; }
+  input { width: 100%; box-sizing: border-box; padding: 9px 10px; border-radius: 6px; border: 1px solid var(--axis); background: #0b0b0b; color: var(--ink); font: inherit; }
+  input:focus { outline: 2px solid var(--down); outline-offset: -1px; }
+  form .btn { margin-top: 16px; }
+  .err { background: rgba(220,60,61,.12); border: 1px solid var(--critical); color: #ffb3b3; border-radius: 8px; padding: 8px 10px; margin-bottom: 16px; }
+  .note { color: var(--ink-2); font-size: 12px; }
+  details summary { cursor: pointer; color: var(--ink-2); font-size: 12px; }
+  [hidden] { display: none !important; }
+  .langs { margin-top: 18px; text-align: center; font-size: 12px; color: var(--ink-2); }
+  .langs a { color: var(--ink-2); margin: 0 4px; } .langs a.on { color: var(--ink); font-weight: 600; text-decoration: none; }
+  .who { background: #0b0b0b; border: 1px solid var(--axis); border-radius: 8px; padding: 10px 12px; margin: 0 0 14px; }
+  .who b { font-family: ui-monospace, monospace; word-break: break-all; }
+  .warn { background: rgba(251,179,21,.10); border: 1px solid #fbb315; color: #ffe1a1; border-radius: 8px; padding: 8px 10px; margin: 0 0 14px; font-size: 13px; }
+  select { width: 100%; box-sizing: border-box; padding: 9px 10px; border-radius: 6px; border: 1px solid var(--axis); background: #0b0b0b; color: var(--ink); font: inherit; }
+  .row { display: flex; gap: 10px; margin-top: 18px; } .row .btn { flex: 1; }
+  ul { margin: 6px 0 14px; padding-left: 20px; color: var(--ink-2); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="card">
+    <h1><svg class="bv-logo" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><g stroke="#338ced" stroke-width="1.6" stroke-opacity=".8"><path d="M16 16 6.5 7.5M16 16l9.5-8.5M16 16l-9.5 8.5M16 16l9.5 8.5M6.5 7.5h19M6.5 24.5h19"/></g><g fill="#191919" stroke="#7cc0ff" stroke-width="1.8"><circle cx="6.5" cy="7.5" r="2.6"/><circle cx="25.5" cy="7.5" r="2.6"/><circle cx="6.5" cy="24.5" r="2.6"/><circle cx="25.5" cy="24.5" r="2.6"/></g><circle cx="16" cy="16" r="4.6" fill="#4ea3f5"/><circle cx="16" cy="16" r="1.7" fill="#0b0b0b"/></svg><span class="bv-name">BlueView</span></h1>
+    <p class="sub">Collega un'applicazione</p>
+    <div class="err" id="err" hidden></div>
+    <div id="ask" hidden>
+      <div class="who"><span id="appName"></span><br><b id="origin"></b></div>
+      <div class="warn" id="plain" hidden data-i18n>Questa applicazione usa <b>http</b> su un indirizzo che non è locale: la chiave viaggerebbe in chiaro dal tuo browser al suo server. Meglio collegarla in https.</div>
+      <label for="fw">Firewall da mostrare</label><select id="fw"></select>
+      <p class="note" style="margin-top:12px">Consentendo, BlueView:</p>
+      <ul><li>crea una chiave per questo firewall e la consegna all'applicazione, tramite il tuo browser;</li>
+        <li>permette a quell'indirizzo di mostrare il firewall dentro le sue pagine, in sola lettura;</li>
+        <li>le permette di ricevere le proposte di blocco (la regola la scrive l'applicazione, dopo la tua conferma).</li></ul>
+      <p class="note">Si scollega quando vuoi da Gestione → Applicazioni collegate.</p>
+      <div class="row"><button class="btn sec" id="deny" type="button">Annulla</button><button class="btn" id="allow" type="button">Consenti</button></div>
+    </div>
+  </div>
+</main>
+<script>
+  const $ = id => document.getElementById(id);
+  const L = window.I18N || { lang: 'it', langs: { it: 'Italiano' }, dict: {} };
+  const _ = (s, v) => (L.dict[s] || s).replace(/\{(\w+)\}/g, (m, k) => v && k in v ? v[k] : m);
+  document.querySelectorAll('[data-i18n]').forEach(e => { const k = e.innerHTML.trim().replace(/\s+/g, ' '); if (L.dict[k]) e.innerHTML = L.dict[k]; });
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n; (n = walk.nextNode());) { const k = n.nodeValue.trim(); if (k && L.dict[k]) n.nodeValue = n.nodeValue.replace(k, L.dict[k]); }
+  document.title = _("Collega un'applicazione") + ' – BlueView';
+  const qs = location.search.slice(1);
+  const fail = m => { $('err').textContent = m; $('err').hidden = false; $('ask').hidden = true; };
+  // la risposta va all'applicazione solo se il server ha controllato la richiesta (indirizzo di ritorno della stessa origine)
+  async function send(path, extra) {
+    $('allow').disabled = $('deny').disabled = true;
+    let d; try { d = await (await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q: qs, ...extra }) })).json(); }
+    catch { d = {}; }
+    if (d.redirect) location.replace(d.redirect); else { fail(d.error || _('Operazione non riuscita.')); }
+  }
+  (async () => {
+    let d; try { d = await (await fetch('/api/pair/check?' + qs)).json(); } catch { d = { error: _('Operazione non riuscita.') }; }
+    if (d.error) return fail(d.error);
+    if (d.errors && d.errors.length) return fail(_('Richiesta di collegamento non valida: {why}.', { why: d.errors.map(e => _(e)).join(', ') }));
+    $('appName').textContent = _('{app} chiede di mostrare BlueView da questo indirizzo:', { app: d.app });
+    $('origin').textContent = d.origin; $('plain').hidden = !d.plain_http;
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    $('fw').innerHTML = (d.match ? '' : `<option value="">${esc(_('scegli il firewall…'))}</option>`) +
+      d.fws.map(f => `<option value="${esc(f.id)}"${f.id === d.match ? ' selected' : ''}>${esc([f.tenant, f.site, f.name].filter(Boolean).join(' · '))}</option>`).join('');
+    $('ask').hidden = false;
+    $('allow').onclick = () => { if (!$('fw').value) { $('fw').focus(); return; } send('/api/pair/allow', { fw: $('fw').value }); };
+    $('deny').onclick = () => send('/api/pair/deny', {});
+  })();
+</script>
+</body>
+</html>

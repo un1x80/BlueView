@@ -1,0 +1,18 @@
+# Solo per lo sviluppo di BlueView (non nelle installazioni dei clienti). Si attiva con BLUEVIEW_DEV=1 in .env
+# e poi `tools/blueview drivers sync`: flowviz gira dai file di ./flowviz invece che da quelli copiati nell'immagine.
+# - HTML, CSS, JS: basta ricaricare la pagina;
+# - .py e dizionari delle lingue: flowviz si riavvia da solo (tools/dev/reload.py);
+# - Dockerfile o dipendenze: serve ancora la ricostruzione (up -d --build flowviz).
+# Prima di una versione: provare l'immagine vera (BLUEVIEW_DEV=0, sync, up -d --build --force-recreate flowviz) e i test.
+services:
+  flowviz:
+    image: blueview-flowviz:dev       # costruita qui (Dockerfile e dipendenze): up -d --build flowviz
+    build: ./flowviz
+    command: ["python", "-u", "/dev-tools/reload.py", "/src/app.py", "/src", "/app/drivers.d"]
+    environment:
+      DRIVERS_DIR: /app/drivers.d
+      OUI_FILE: /app/manuf
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ./flowviz:/src:ro
+      - ./tools/dev:/dev-tools:ro
