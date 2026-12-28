@@ -79,7 +79,9 @@ Everything runs in Docker on the BlueView server:
 
 ⚡ **[Quick install](docs/en/QUICK-INSTALL.md)**: BlueView server and one firewallo firewall, copy-and-paste commands only.
 
-Full guides:
+📖 **[Full guide](docs/en/FULL-GUIDE.md)**: one example from start to finish (a customer, two sites over a VPN, made-up addresses) with network and component diagrams, the Management page, linking a web application, updates, backups and additional drivers.
+
+Detailed guides:
 - 📘 [Installing the BlueView server](docs/en/INSTALL-blueview.md): HTTPS, SSO sign-in, first access, checks, common problems
 - 🔥 [Preparing a firewallo firewall](docs/en/INSTALL-firewallo.md): rsyslog, node_exporter, rules
 

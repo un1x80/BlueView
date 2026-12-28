@@ -271,7 +271,7 @@ Un elemento per firewall. Esempio con un firewallo:
       "id": "fw-perugia",
       "name": "Sede di Perugia",
       "type": "firewallo",
-      "tenant": "Rossi Srl",
+      "tenant": "Cliente Esempio",
       "site": "Perugia",
       "host": "192.168.10.1",
       "syslog_from": ["192.168.10.1"],

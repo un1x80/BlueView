@@ -275,7 +275,7 @@ One element per firewall. Example with a firewallo:
       "id": "fw-london",
       "name": "London office",
       "type": "firewallo",
-      "tenant": "Acme Ltd",
+      "tenant": "Example Customer",
       "site": "London",
       "host": "192.168.10.1",
       "syslog_from": ["192.168.10.1"],

@@ -1,7 +1,7 @@
 # BlueView: quick install
 
 BlueView server + one firewallo firewall, with copy-and-paste commands.
-Explanations, variants and problems: [INSTALL-blueview.md](INSTALL-blueview.md) and [INSTALL-firewallo.md](INSTALL-firewallo.md).
+A complete example with diagrams: [FULL-GUIDE.md](FULL-GUIDE.md). Explanations, variants and problems: [INSTALL-blueview.md](INSTALL-blueview.md) and [INSTALL-firewallo.md](INSTALL-firewallo.md).
 
 *[Versione italiana](../QUICK-INSTALL.md)*
 

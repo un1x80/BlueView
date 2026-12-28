@@ -5,6 +5,13 @@
 The most important changes for whoever installs and uses BlueView, newest first.
 To update: `tools/blueview update` (from 0.2.0; before: `docker compose up -d --build --force-recreate`).
 
+## 0.2.1 (in preparation)
+
+### Documentation
+- **Full guide** (`docs/en/FULL-GUIDE.md`): one example from start to finish, with a customer, two sites linked by a VPN and made-up addresses, plus network and component diagrams.
+- Installation guides tested on a new server: Docker and git on Debian 13; `firewalls.json` must be created before any `docker compose` command and made writable for the Management page.
+- Firewalls with firewallo 27.1: the rules are loaded with `firewallo-ctl apply`, `confirm` and `save` (guides and steps of the Management page).
+
 ## 0.2.0 (2026-12-28)
 
 ### New

@@ -1,7 +1,7 @@
 # BlueView: installazione rapida
 
 Server BlueView + un firewall firewallo, con comandi da copiare e incollare.
-Spiegazioni, varianti e problemi: [INSTALL-blueview.md](INSTALL-blueview.md) e [INSTALL-firewallo.md](INSTALL-firewallo.md).
+Un esempio completo con i diagrammi: [GUIDA-COMPLETA.md](GUIDA-COMPLETA.md). Spiegazioni, varianti e problemi: [INSTALL-blueview.md](INSTALL-blueview.md) e [INSTALL-firewallo.md](INSTALL-firewallo.md).
 
 *[English version](en/QUICK-INSTALL.md)*
 

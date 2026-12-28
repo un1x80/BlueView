@@ -79,7 +79,9 @@ Tutto gira in Docker sul server di BlueView:
 
 ⚡ **[Installazione rapida](docs/QUICK-INSTALL.md)**: server BlueView e un firewall firewallo, solo comandi da copiare.
 
-Guide complete:
+📖 **[Guida completa](docs/GUIDA-COMPLETA.md)**: un esempio dall'inizio alla fine (un cliente, due sedi in VPN, indirizzi inventati) con i diagrammi della rete e dei componenti, la pagina Gestione, il collegamento a un'applicazione web, aggiornamenti, backup e driver aggiuntivi.
+
+Guide dettagliate:
 - 📘 [Installazione del server BlueView](docs/INSTALL-blueview.md): HTTPS, login SSO, primo accesso, verifiche, problemi comuni
 - 🔥 [Preparare un firewall firewallo](docs/INSTALL-firewallo.md): rsyslog, node_exporter, regole
 
