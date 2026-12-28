@@ -706,7 +706,6 @@
  "1. Invio dei log (rsyslog)": "1. Sending the logs (rsyslog)",
  "2. Metriche (node_exporter)": "2. Metrics (node_exporter)",
  "3. Regole firewallo": "3. firewallo rules",
- "4. Il resto": "4. The rest",
  "API": "API",
  "Aggancia": "Link",
  "Aggancia {ip}": "Link {ip}",
@@ -792,7 +791,6 @@
  "1 log": "1 log",
  "Copia e incolla tutto nel terminale del firewall, come root: crea /etc/rsyslog.d/90-blueview.conf e riavvia rsyslog (se c'è già, lo riscrive uguale).": "Copy and paste it all into the firewall's terminal, as root: it creates /etc/rsyslog.d/90-blueview.conf and restarts rsyslog (if it is already there, it writes it again the same).",
  "Copia e incolla nel terminale del firewall: installa prometheus-node-exporter e lo fa ascoltare solo sull'indirizzo di gestione.": "Copy and paste into the firewall's terminal: it installs prometheus-node-exporter and makes it listen on the management address only.",
- "Copia e incolla nel terminale del firewall: aggiunge le due regole in fondo a fw2lan e lan2fw (solo se non ci sono già) e riavvia firewallo. Se BlueView sta in DMZ o in VPN cambia i file con quelli di quelle zone.": "Copy and paste into the firewall's terminal: it adds the two rules at the end of fw2lan and lan2fw (only if they are not there yet) and restarts firewallo. If BlueView is in the DMZ or in a VPN, change the files to those zones' ones.",
  "Ammesse anche dal file .env (BLUEVIEW_FRAME_ORIGINS): {list}": "Also allowed by the .env file (BLUEVIEW_FRAME_ORIGINS): {list}",
  "Annulla": "Cancel",
  "Applicazioni che mostrano un firewall di BlueView dentro le loro pagine. Si collegano da loro (pulsante Collega), con il tuo consenso.": "Applications that show a BlueView firewall inside their pages. They link from their side (Link button), with your consent.",
@@ -843,5 +841,9 @@
  "collegata a mano: chiave {env} nel file .env": "linked by hand: key {env} in the .env file",
  "firewall non trovato": "firewall not found",
  "niente da cambiare": "nothing to change",
- "Togliere {name} da BlueView? Non si vedrà più; se i suoi log continuano ad arrivare, compare tra i Firewall in attesa. I dati già raccolti restano finché scadono. Le sue applicazioni collegate vengono scollegate.": "Remove {name} from BlueView? It will no longer be shown; if its logs keep arriving, it appears under Firewalls waiting. Data already collected stays until it expires. Its linked applications are unlinked."
+ "Togliere {name} da BlueView? Non si vedrà più; se i suoi log continuano ad arrivare, compare tra i Firewall in attesa. I dati già raccolti restano finché scadono. Le sue applicazioni collegate vengono scollegate.": "Remove {name} from BlueView? It will no longer be shown; if its logs keep arriving, it appears under Firewalls waiting. Data already collected stays until it expires. Its linked applications are unlinked.",
+ "Copia e incolla nel terminale del firewall: aggiunge le due regole in fondo a fw2lan e lan2fw (solo se non ci sono già) e le carica. Con firewallo 27.1 restano per 120 secondi: apri una seconda sessione SSH e, se entri, conferma con il passo 4. Con firewallo 24.9 il riavvio basta. Se BlueView sta in DMZ o in VPN cambia i file con quelli di quelle zone.": "Copy and paste into the firewall's terminal: it adds the two rules at the end of fw2lan and lan2fw (only if they are not there yet) and loads them. With firewallo 27.1 they stay for 120 seconds: open a second SSH session and, if you get in, confirm with step 4. With firewallo 24.9 the restart is enough. If BlueView is in the DMZ or in a VPN, use the files of those zones instead.",
+ "4. Conferma (solo firewallo 27.1)": "4. Confirm (firewallo 27.1 only)",
+ "Dalla seconda sessione SSH, se sei entrato: tiene le regole caricate, anche al riavvio del firewall.": "From the second SSH session, if you got in: keeps the loaded rules, also when the firewall restarts.",
+ "5. Il resto": "5. The rest"
 }

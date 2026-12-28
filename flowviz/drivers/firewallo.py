@@ -72,13 +72,19 @@ def setup_steps(fw, bv):
                  f"echo 'ARGS=\"--web.listen-address={h}:9100\"' > /etc/default/prometheus-node-exporter\n"
                  "systemctl restart prometheus-node-exporter"},
         {"title": _("3. Regole firewallo"),
-         "text": _("Copia e incolla nel terminale del firewall: aggiunge le due regole in fondo a fw2lan e lan2fw (solo se non ci sono già) e riavvia firewallo. Se BlueView sta in DMZ o in VPN cambia i file con quelli di quelle zone."),
+         "text": _("Copia e incolla nel terminale del firewall: aggiunge le due regole in fondo a fw2lan e lan2fw (solo se non ci sono già) e le carica. Con firewallo 27.1 restano per 120 secondi: apri una seconda sessione SSH e, se entri, conferma con il passo 4. Con firewallo 24.9 il riavvio basta. Se BlueView sta in DMZ o in VPN cambia i file con quelli di quelle zone."),
          "code": "grep -q 'BlueView: invio dei log' /etc/firewallo/filter/fw2lan || cat >> /etc/firewallo/filter/fw2lan <<'EOF'\n"
                  f'# BlueView: invio dei log (514) e delle connessioni conntrack (5140)\n/usr/sbin/nft "add rule ip filter fw2lan ip daddr {bv} tcp dport {{ 514, 5140 }} counter accept"\nEOF\n'
                  "grep -q 'BlueView: lettura metriche' /etc/firewallo/filter/lan2fw || cat >> /etc/firewallo/filter/lan2fw <<'EOF'\n"
                  f'# BlueView: lettura metriche node_exporter\n/usr/sbin/nft "add rule ip filter lan2fw ip saddr {bv} tcp dport 9100 counter accept"\nEOF\n'
-                 "nohup /etc/init.d/firewallo.nft restart >/dev/null 2>&1 &"},
-        {"title": _("4. Il resto"),
+                 "# firewallo 27.1 e successivi: carica, e torna indietro da solo se non confermi entro 120 s\n"
+                 "command -v firewallo-ctl >/dev/null && firewallo-ctl apply 120\n"
+                 "# firewallo 24.9.1.x: riavvio\n"
+                 "command -v firewallo-ctl >/dev/null || nohup /etc/init.d/firewallo.nft restart >/dev/null 2>&1 &"},
+        {"title": _("4. Conferma (solo firewallo 27.1)"),
+         "text": _("Dalla seconda sessione SSH, se sei entrato: tiene le regole caricate, anche al riavvio del firewall."),
+         "code": "firewallo-ctl confirm && firewallo-ctl save"},
+        {"title": _("5. Il resto"),
          "text": _("Connessioni da conntrack (ulogd2) e zone (blueview-zones) sono facoltative: vedi docs/INSTALL-firewallo.md, punti 3bis e 3ter."),
          "code": ""},
     ]

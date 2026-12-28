@@ -15,7 +15,8 @@ I punti 4 e 5 servono per Live, Traffico e Zone con i byte veri di ogni connessi
 catene (`lan2wan`, `wan2fw`, …). Con le connessioni da conntrack il log di ogni pacchetto "established"
 (`ACCEPT state related-established`) in firewallo non serve più e conviene toglierlo.
 
-firewallo non va modificato. Testato con firewallo 24.9.1.x in modalità nft su Debian 12.
+firewallo non va modificato. Testato con firewallo 24.9.1.x in modalità nft su Debian 12 e con firewallo 27.1
+(che ha il comando `firewallo-ctl`): dove cambia qualcosa è indicato.
 
 Nei comandi:
 - `BV` = IP del server BlueView (es. `192.168.10.5`)
@@ -124,7 +125,16 @@ In alternativa più semplice, ma meno stretta (apre la porta verso/da tutta la z
 /usr/sbin/iptables -t filter -A lan2fw -p tcp -s BV --dport 9100 -j ACCEPT
 ```
 
-Riavvia firewallo:
+Carica le regole. **firewallo 27.1 e successivi** (c'è il comando `firewallo-ctl`):
+```
+firewallo-ctl list fw2lan                # le regole aggiunte devono comparire
+firewallo-ctl apply 120                  # carica; senza conferma entro 120 s tornano le regole di prima
+```
+Apri una **seconda** sessione SSH verso il firewall: se entri, le regole vanno bene, e da lì
+```
+firewallo-ctl confirm && firewallo-ctl save     # tiene le regole, anche al riavvio
+```
+**firewallo 24.9.1.x** (non c'è `firewallo-ctl`):
 ```
 /etc/init.d/firewallo.nft restart        # oppure "restart" dal menu di firewallo
 nft list chain ip filter fw2lan          # la regola deve comparire

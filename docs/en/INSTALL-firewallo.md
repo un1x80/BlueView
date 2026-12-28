@@ -15,7 +15,8 @@ Steps 4 and 5 are needed for Live, Traffic and Zones with the real bytes of ever
 chain (`lan2wan`, `wan2fw`, …). With the connections from conntrack, logging every "established" packet
 (`ACCEPT state related-established`) in firewallo is no longer needed and is better removed.
 
-firewallo itself does not need to be changed. Tested with firewallo 24.9.1.x in nft mode on Debian 12.
+firewallo itself does not need to be changed. Tested with firewallo 24.9.1.x in nft mode on Debian 12 and with
+firewallo 27.1 (which has the `firewallo-ctl` command): where something differs, it is said.
 
 In the commands:
 - `BV` = IP of the BlueView server (e.g. `192.168.10.5`)
@@ -126,12 +127,23 @@ A simpler but looser alternative (opens the port to/from the whole zone):
 
 Restart firewallo:
 ```
+# firewallo 24.9.1.x (no firewallo-ctl command):
 /etc/init.d/firewallo.nft restart        # or "restart" from the firewallo menu
 nft list chain ip filter fw2lan          # the rule must show up
 nft list chain ip filter lan2fw
 ```
 If you run the restart from an SSH session, the session may drop for a moment: to be safe use
 `nohup /etc/init.d/firewallo.nft restart >/dev/null 2>&1 &`.
+
+**firewallo 27.1 and later** (the `firewallo-ctl` command exists) instead of the restart above:
+```
+firewallo-ctl list fw2lan                # the added rules must appear
+firewallo-ctl apply 120                  # loads them; without a confirm within 120 s the previous rules come back
+```
+Open a **second** SSH session to the firewall: if you get in, the rules are fine, and from there
+```
+firewallo-ctl confirm && firewallo-ctl save     # keeps the rules, also at boot
+```
 
 Test from the BlueView server:
 ```

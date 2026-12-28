@@ -129,8 +129,13 @@ systemctl daemon-reload && systemctl enable --now blueview-zones.timer && system
 ```
 echo "/usr/sbin/nft \"add rule ip filter fw2lan ip daddr $BV tcp dport { 514, 5140 } counter accept\"" >> /etc/firewallo/filter/fw2lan
 echo "/usr/sbin/nft \"add rule ip filter lan2fw ip saddr $BV tcp dport 9100 counter accept\"" >> /etc/firewallo/filter/lan2fw
-nohup /etc/init.d/firewallo.nft restart >/dev/null 2>&1 &
+# firewallo 27.1 and later: loads them, back to the previous rules if not confirmed within 120 s
+command -v firewallo-ctl >/dev/null && firewallo-ctl apply 120
+# firewallo 24.9.1.x: restart
+command -v firewallo-ctl >/dev/null || nohup /etc/init.d/firewallo.nft restart >/dev/null 2>&1 &
 ```
+With firewallo 27.1 open a **second** SSH session to the firewall: if you get in, from there run
+`firewallo-ctl confirm && firewallo-ctl save` (keeps the rules, also at boot).
 (`/usr/sbin/nft` and not `$NFT`: in firewallo 24.9.1.x `$NFT` is empty in explicit rules.)
 
 **6. Check**

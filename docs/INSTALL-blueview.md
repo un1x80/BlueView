@@ -203,7 +203,7 @@ BlueView in una sua cornice (iframe) senza far chiedere la password. Dentro la c
 e mostra **solo quel firewall**: niente altri firewall, clienti o panoramica, anche cambiando l'indirizzo.
 Serve BlueView in HTTPS.
 
-**Collegamento con un clic (consigliato).** Se l'applicazione lo prevede (es. Firewebbo: pulsante Collega), basta
+**Collegamento con un clic (consigliato).** Se l'applicazione lo prevede (per esempio un pulsante "Collega" nell'interfaccia web del firewall), basta
 quello: il browser apre `https://<BlueView>/pair?...`, un admin di BlueView sceglie il firewall e preme **Consenti**.
 BlueView crea la chiave (in `/data/pairings.json`, permessi 600), ammette l'indirizzo dell'applicazione e consegna la
 chiave all'applicazione tramite il browser. Vale subito, senza riavvii e senza toccare `.env` o `firewalls.json`.
@@ -222,12 +222,12 @@ non si può mettere in una cornice.
 
 1. Una chiave per il firewall (almeno 32 caratteri, la genera di solito l'altra applicazione), in `.env`:
    ```
-   FWALLO_EMBED=<chiave>
+   FW_PERUGIA_EMBED=<chiave>
    BLUEVIEW_FRAME_ORIGINS=https://fw-web.example.it
    ```
    `BLUEVIEW_FRAME_ORIGINS` = indirizzi delle applicazioni che possono mostrare BlueView in una cornice, separati da
    spazi (senza, nessuno può).
-2. In `firewalls.json`, nella voce del firewall: `"embed_key_env": "FWALLO_EMBED"`.
+2. In `firewalls.json`, nella voce del firewall: `"embed_key_env": "FW_PERUGIA_EMBED"`.
 3. L'applicazione apre la cornice su `https://<BlueView>/embed?t=<biglietto>`. Il biglietto è un JWT firmato HS256
    con la chiave, nuovo a ogni apertura:
    - header `kid` = id del firewall;
@@ -268,11 +268,11 @@ Un elemento per firewall. Esempio con un firewallo:
 {
   "firewalls": [
     {
-      "id": "fwallo",
-      "name": "fwallo",
+      "id": "fw-perugia",
+      "name": "Sede di Perugia",
       "type": "firewallo",
-      "tenant": "LabFirewallo",
-      "site": "Lab",
+      "tenant": "Rossi Srl",
+      "site": "Perugia",
       "host": "192.168.10.1",
       "syslog_from": ["192.168.10.1"],
       "wan_if": "ppp0 ens19 ens22",
