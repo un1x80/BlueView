@@ -5,7 +5,7 @@ Explanations, variants and problems: [INSTALL-blueview.md](INSTALL-blueview.md) 
 
 *[Versione italiana](../QUICK-INSTALL.md)*
 
-You need: a Debian server with Docker and docker compose, a firewallo (Debian 12, nft mode) with internet
+You need: a Debian 13 server (with Debian 12 see the Docker note in [INSTALL-blueview.md](INSTALL-blueview.md), section 1), a firewallo (Debian 12, nft mode) with internet
 access for `apt`, and root access to both.
 
 ---
@@ -13,6 +13,7 @@ access for `apt`, and root access to both.
 ## A. BlueView server
 
 ```
+sudo apt install -y docker.io docker-compose git
 git clone https://github.com/un1x80/BlueView.git blueview && cd blueview
 git checkout $(git tag -l 'v*' --sort=-v:refname | head -n 1)   # latest version
 
@@ -26,12 +27,6 @@ sed -i "s|^BLUEVIEW_TZ=.*|BLUEVIEW_TZ=Europe/London|" .env
 # IP -> country database (the first time; then BlueView updates it by itself every month)
 curl -fsSL "https://download.db-ip.com/free/dbip-country-lite-$(date +%Y-%m).mmdb.gz" | gunzip > geoip/dbip-country-lite.mmdb
 
-# password of the admin account (at least 10 characters): only its hash goes into .env
-sudo docker compose pull flowviz     # ready-made image, nothing to compile
-read -rsp "Admin password: " PW; echo
-H=$(printf %s "$PW" | sudo docker compose run --rm -T flowviz python -c "import sys,auth;print(auth.hash_password(sys.stdin.read()))")
-sed -i "s|^LOCAL_ADMIN_PASSWORD_HASH=.*|LOCAL_ADMIN_PASSWORD_HASH=$H|" .env; unset PW H
-
 # list of firewalls: replace the firewall's management IP, name and WAN interfaces
 # (the same as WANIF in /etc/firewallo/firewallo.conf; with PPPoE add ppp0)
 cat > firewalls.json <<'EOF'
@@ -42,6 +37,13 @@ cat > firewalls.json <<'EOF'
   ]
 }
 EOF
+sudo chgrp 65534 firewalls.json && chmod 664 firewalls.json   # so the Management page can write it
+
+# password of the admin account (at least 10 characters): only its hash goes into .env
+sudo docker compose pull flowviz     # ready-made image, nothing to compile
+read -rsp "Admin password: " PW; echo
+H=$(printf %s "$PW" | sudo docker compose run --rm -T flowviz python -c "import sys,auth;print(auth.hash_password(sys.stdin.read()))")
+sed -i "s|^LOCAL_ADMIN_PASSWORD_HASH=.*|LOCAL_ADMIN_PASSWORD_HASH=$H|" .env; unset PW H
 
 # start
 sudo docker compose up -d

@@ -32,10 +32,12 @@ La porta 8080 (flowviz) è raggiungibile solo dal server stesso; la 8081 (log da
 
 Se sul server c'è un firewall locale, apri in ingresso 443/tcp, 80/tcp, 514/tcp, 514/udp e 5140/tcp.
 
-Installazione di Docker su Debian:
+Installazione di Docker e git su **Debian 13** (provata):
 ```
-apt install docker.io docker-compose
+sudo apt install -y docker.io docker-compose git
 ```
+Su **Debian 12** il pacchetto `docker-compose` è la versione vecchia, senza il comando `docker compose`: usa i
+pacchetti ufficiali `docker-ce` + `docker-compose-plugin` da download.docker.com, più `apt install git`.
 (oppure i pacchetti ufficiali `docker-ce` + `docker-compose-plugin` da download.docker.com)
 
 ---
@@ -53,7 +55,7 @@ Il ramo `main` è quello di sviluppo: le installazioni usano sempre una versione
 
 ```
 blueview/
-  docker-compose.yml        servizi: caddy, vector, loki, prometheus, flowviz
+  docker-compose.yml        servizi: caddy, vector, loki, prometheus, snmp-exporter, flowviz (immagine già pronta)
   firewalls.example.json    esempio da copiare in firewalls.json (ELENCO DEI FIREWALL, da compilare)
   .env.example              esempio da copiare in .env (indirizzo, login, credenziali)
   vector/
@@ -67,7 +69,7 @@ blueview/
   caddy/Caddyfile           HTTPS davanti alla dashboard
   loki/ prometheus/         configurazioni dei servizi
   drivers.d/                driver aggiuntivi, una cartella ciascuno (vedi sotto)
-  tools/blueview            comandi di servizio: versione, driver (elenco, sync, pacchetto)
+  tools/blueview            comandi di servizio: versione, aggiornamento, driver (elenco, sync, pacchetto), test
   tools/fwsim/              simulatore di firewallo per le prove (punto 6)
   docs/                     questa documentazione
 ```
@@ -332,7 +334,9 @@ quella dei file scaricati: non cambiarla a mano, la aggiorna `tools/blueview upd
 **2. Elenco dei firewall**
 ```
 cp firewalls.example.json firewalls.json
+sudo chgrp 65534 firewalls.json && chmod 664 firewalls.json     # la pagina Gestione lo può scrivere
 ```
+Crealo prima di qualunque comando `docker compose`: se manca, Docker al suo posto crea una cartella vuota.
 Modificalo con i tuoi firewall (punto 5).
 
 *Prova senza un firewall vero:* `tools/fwsim/fwsim.py` simula un firewallo (eventi conntrack, log dei

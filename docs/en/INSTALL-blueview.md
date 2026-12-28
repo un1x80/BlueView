@@ -34,8 +34,10 @@ If the server has a local firewall, open incoming 443/tcp, 80/tcp, 514/tcp, 514/
 
 Installing Docker on Debian:
 ```
-apt install docker.io docker-compose
+sudo apt install -y docker.io docker-compose git      # Debian 13 (tested)
 ```
+On **Debian 12** the `docker-compose` package is the old version, without the `docker compose` command: use the
+official `docker-ce` + `docker-compose-plugin` packages from download.docker.com, plus `apt install git`.
 (or the official `docker-ce` + `docker-compose-plugin` packages from download.docker.com)
 
 ---
@@ -53,7 +55,7 @@ The `main` branch is the development one: installations always use a version (ta
 
 ```
 blueview/
-  docker-compose.yml        services: caddy, vector, loki, prometheus, flowviz
+  docker-compose.yml        services: caddy, vector, loki, prometheus, snmp-exporter, flowviz (ready-made image)
   firewalls.example.json    example to copy to firewalls.json (LIST OF FIREWALLS, to fill in)
   .env.example              example to copy to .env (address, sign-in, credentials)
   vector/
@@ -69,7 +71,7 @@ blueview/
   caddy/Caddyfile           HTTPS in front of the dashboard
   loki/ prometheus/         service configurations
   drivers.d/                additional drivers, one folder each (see below)
-  tools/blueview            service commands: version, drivers (list, sync, package)
+  tools/blueview            service commands: version, update, drivers (list, sync, package), tests
   tools/fwsim/              firewallo simulator for testing (section 6)
   docs/                     this documentation (docs/en = English)
 ```
@@ -336,7 +338,9 @@ chmod 600 .env
 **2. List of firewalls**
 ```
 cp firewalls.example.json firewalls.json
+sudo chgrp 65534 firewalls.json && chmod 664 firewalls.json     # so the Management page can write it
 ```
+Create it before any `docker compose` command: if it is missing, Docker creates an empty folder in its place.
 Edit it with your firewalls (section 5).
 
 *Testing without a real firewall:* `tools/fwsim/fwsim.py` simulates a firewallo (conntrack events, block
