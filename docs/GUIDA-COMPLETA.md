@@ -22,6 +22,7 @@ Il cliente d'esempio (**Cliente Esempio**) ha due sedi, collegate da una VPN Wir
 | Firewall della sede di Firenze | `fw-firenze` | WAN `198.51.100.20` (PPPoE, ppp0), LAN `192.168.20.1/24` |
 | VPN tra le due sedi | WireGuard | `10.99.0.1` (Perugia) ↔ `10.99.0.2` (Firenze) |
 | Server BlueView | `blueview` | `192.168.10.5`, nella LAN di Perugia |
+| Server Firewebbo (facoltativo, punto 7) | `firewebbo` | `192.168.10.6`, porta 8443 |
 | PC dell'amministratore | | `192.168.10.50` |
 
 ```mermaid
@@ -30,6 +31,7 @@ flowchart LR
   subgraph PG["Sede di Perugia · 192.168.10.0/24"]
     FWPG["fw-perugia<br/>WAN 203.0.113.10<br/>LAN 192.168.10.1"]
     BV["Server BlueView<br/>192.168.10.5"]
+    FWB["Server Firewebbo<br/>192.168.10.6 (facoltativo)"]
     PC["PC dell'amministratore<br/>192.168.10.50"]
   end
   subgraph FI["Sede di Firenze · 192.168.20.0/24"]
@@ -43,6 +45,7 @@ flowchart LR
   FWFI -.->|"log 514 e connessioni 5140<br/>dentro la VPN"| BV
   BV -.->|"metriche 9100<br/>dentro la VPN"| FWFI
   PC -->|"HTTPS 443"| BV
+  PC -.->|"HTTPS 8443"| FWB
 ```
 
 **Chi apre la connessione:**
@@ -355,7 +358,7 @@ Altri casi: [INSTALL-blueview.md](INSTALL-blueview.md), punto 9, e [INSTALL-fire
 
 ## 7. BlueView dentro un'altra applicazione
 
-Un'applicazione web, per esempio l'interfaccia di gestione di un firewall su `https://fw-web.cliente.example:8443`,
+Un'applicazione web, per esempio l'interfaccia di gestione di un firewall come [Firewebbo](https://github.com/un1x80/firewebbo) su `https://192.168.10.6:8443`,
 può mostrare BlueView in una sua cornice. Si vede un solo firewall, in sola lettura, senza chiedere di nuovo la
 password.
 
@@ -368,6 +371,8 @@ Il collegamento vale subito. Lo vedi e lo togli in **Gestione → Applicazioni c
 Se l'applicazione lo prevede, nella cornice compaiono anche i pulsanti **Blocca in …**, nel Live, nel Globo e
 negli Attacchi. BlueView non scrive regole: manda la proposta all'applicazione, che la mostra e la applica solo
 dopo la tua conferma.
+
+Con Firewebbo, installazione e collegamento passo per passo, con lo stesso esempio: [guida completa di Firewebbo](https://github.com/un1x80/firewebbo/blob/main/docs/GUIDA-COMPLETA.md).
 
 Collegamento a mano e protocollo per chi scrive l'applicazione: [INSTALL-blueview.md](INSTALL-blueview.md), punto 4.4.
 
@@ -424,4 +429,5 @@ Per togliere un driver: cancella la sua cartella in `drivers.d/` e ripeti gli ul
 | `192.168.20.1` | fw-firenze, LAN | `host` e `syslog_from` |
 | `10.99.0.1` / `10.99.0.2` | estremi della VPN | `syslog_from` di Firenze, regola del punto 4.3 |
 | `203.0.113.10`, `198.51.100.20` | WAN delle due sedi | solo nel disegno: BlueView non le usa |
+| `192.168.10.6` | server Firewebbo (facoltativo) | apre BlueView in una cornice, punto 7 |
 | `192.168.10.50` | PC dell'amministratore | apre https://192.168.10.5 |

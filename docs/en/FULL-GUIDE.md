@@ -22,6 +22,7 @@ The example customer (**Example Customer**) has two sites, linked by a WireGuard
 | Leeds site firewall | `fw-leeds` | WAN `198.51.100.20` (PPPoE, ppp0), LAN `192.168.20.1/24` |
 | VPN between the sites | WireGuard | `10.99.0.1` (London) ↔ `10.99.0.2` (Leeds) |
 | BlueView server | `blueview` | `192.168.10.5`, in the London LAN |
+| Firewebbo server (optional, section 7) | `firewebbo` | `192.168.10.6`, port 8443 |
 | Administrator's PC | | `192.168.10.50` |
 
 ```mermaid
@@ -30,6 +31,7 @@ flowchart LR
   subgraph LO["London site · 192.168.10.0/24"]
     FWLO["fw-london<br/>WAN 203.0.113.10<br/>LAN 192.168.10.1"]
     BV["BlueView server<br/>192.168.10.5"]
+    FWB["Firewebbo server<br/>192.168.10.6 (optional)"]
     PC["Administrator's PC<br/>192.168.10.50"]
   end
   subgraph LE["Leeds site · 192.168.20.0/24"]
@@ -43,6 +45,7 @@ flowchart LR
   FWLE -.->|"logs 514 and connections 5140<br/>inside the VPN"| BV
   BV -.->|"metrics 9100<br/>inside the VPN"| FWLE
   PC -->|"HTTPS 443"| BV
+  PC -.->|"HTTPS 8443"| FWB
 ```
 
 **Who opens the connection:**
@@ -355,7 +358,7 @@ More cases: [INSTALL-blueview.md](INSTALL-blueview.md), section 9, and [INSTALL-
 
 ## 7. BlueView inside another application
 
-A web application, for example a firewall's management interface at `https://fw-web.customer.example:8443`, can show
+A web application, for example a firewall management interface such as [Firewebbo](https://github.com/un1x80/firewebbo) at `https://192.168.10.6:8443`, can show
 BlueView in one of its frames. It shows one firewall only, read-only, without asking for the password again.
 
 **One-click linking.** If the application has a **Link** button:
@@ -366,6 +369,8 @@ The link works at once. You see and remove it in **Management → Linked applica
 
 If the application supports it, the frame also shows **Block in …** buttons, in Live, Globe and Attacks. BlueView
 does not write rules: it sends the proposal to the application, which shows it and applies it only after you confirm.
+
+With Firewebbo, installation and linking step by step, with the same example: [Firewebbo full guide](https://github.com/un1x80/firewebbo/blob/main/docs/FULL-GUIDE.md).
 
 Manual linking and the protocol for application authors: [INSTALL-blueview.md](INSTALL-blueview.md), section 4.4.
 
@@ -422,4 +427,5 @@ To remove a driver: delete its folder in `drivers.d/` and repeat the last two co
 | `192.168.20.1` | fw-leeds, LAN | `host` and `syslog_from` |
 | `10.99.0.1` / `10.99.0.2` | VPN endpoints | Leeds' `syslog_from`, rule of section 4.3 |
 | `203.0.113.10`, `198.51.100.20` | WAN of the two sites | only in the drawing: BlueView does not use them |
+| `192.168.10.6` | Firewebbo server (optional) | opens BlueView in a frame, section 7 |
 | `192.168.10.50` | administrator's PC | opens https://192.168.10.5 |
